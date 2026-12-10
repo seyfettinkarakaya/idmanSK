@@ -84,7 +84,8 @@ function hedefDosya(dosyalar, ad) {
 }
 
 const norm = (s) => String(s || '').replace(/\r\n/g, '\n').trimEnd();
-const surumBul = (s) => (norm(s).match(/13\.\d+\.\d+/g) || []).sort().pop() || '?';
+const surumBul = (s) => (norm(s).match(/\b1\d\.\d+\.\d+\b/g) || [])
+  .sort((a, b) => a.split('.').map(Number).reduce((r, x, i) => r || x - b.split('.').map(Number)[i], 0)).pop() || '?';
 
 async function webDagitimlari(id) {
   const j = await api('GET', `/projects/${id}/deployments?pageSize=50`);
