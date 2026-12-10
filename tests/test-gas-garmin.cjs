@@ -272,4 +272,21 @@ test('garminAnahtar: dener, kaydeder, günlük 23:00 tetiğini kurar; yanlış a
   assert.strictEqual(yetkisiz.error, 'AUTH');
 });
 
+test('garminAnahtar hata nedenleri: 401, 403, izin yok; anahtar mesajda yok', () => {
+  const e = ortam({ anahtar: null });
+  assert.match(e.call({ action: 'garminAnahtar', anahtar: 'yanlis-anahtar' }).message, /kabul etmedi \(HTTP 401\)/);
+  const e2 = ortam({ anahtar: null, garminHttp: 403 });
+  const r2 = e2.call({ action: 'garminAnahtar', anahtar: 'yeni-anahtar' });
+  assert.match(r2.message, /reddetti \(HTTP 403\)/);
+  const e3 = ortam({ anahtar: null });
+  e3.ctx.UrlFetchApp.fetch = () => { throw new Error('You do not have permission to call UrlFetchApp.fetch. Authorization: ApiKey yeni-anahtar'); };
+  const r3 = e3.call({ action: 'garminAnahtar', anahtar: 'yeni-anahtar' });
+  assert.match(r3.message, /izni yok/);
+  const e4 = ortam({ anahtar: null });
+  e4.ctx.UrlFetchApp.fetch = () => { throw new Error('DNS hatası Authorization: ApiKey yeni-anahtar'); };
+  const r4 = e4.call({ action: 'garminAnahtar', anahtar: 'yeni-anahtar' });
+  assert.ok(!r4.message.includes('yeni-anahtar'), r4.message);
+  assert.ok(!('GARMIN_KEY' in e4.props));
+});
+
 console.log(`test-gas-garmin: ${n} test geçti`);
