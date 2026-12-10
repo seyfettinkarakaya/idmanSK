@@ -719,6 +719,8 @@ Sürüm 8 görünümü korunuyor; v10/v11 önerileri beğenilmedi, görsel yenil
 
 ## Tamamlanan
 
+- [x] Sürüm 13.14.1 (11.12): Garmin anahtarı başarı mesajı yeşil. Dağıtım gerekmez.
+
 - [x] Sürüm 13.14.0 (10.12): Garmin otomatik çekme (Personal API). Uygulama tekrar zamanlarını yollar; idman.gs kayıttan ~1 dk sonra Garmin'den FIT'i çeker, Drive "Garmin (idmanSK)" klasörüne koyar, boş Kulaç/Nabız'ı yazar (Swim setleri, ORT_NABIZ, sıçrama ayıklama); yeniden deneme 2/5/15/30 dk + her gün 23:00. Ayarlar → Garmin anahtarı (Script Properties). Dağıtım: idman.gs + manifest kapsamları (sahip bir kez onaylar). 10.12 FIT'iyle doğrulandı: hesap tablodaki elle girilen değerlerle aynı (WU 13,8/133, MS 13,2/178 ORT 165, AS 13/179).
 
 - [x] Sürüm 13.13.1 (12.11): seans saati yanlış (tablo saat dilimi Los Angeles → akşam 08:47, sabah 00:00:00). baslangicYerel ile telefondaki saat yazılır. Dağıtım: idman.gs yeni sürüm. Eski satırların saati elle düzeltilecek.

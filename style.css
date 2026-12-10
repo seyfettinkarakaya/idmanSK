@@ -226,6 +226,7 @@ button {
   border: 1px solid var(--danger);
   font-size: 18px;
 }
+.msg.msg-ok { background: rgba(61, 220, 132, 0.12); border-color: var(--done); } /* 13.14.1: başarı mesajı */
 
 /* --- gün seçimi --------------------------------------------------------- */
 

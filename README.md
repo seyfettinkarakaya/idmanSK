@@ -372,6 +372,10 @@ Hata kodları: `AUTH`, `LOCKED`, `DUPLICATE`, `SAME_DAY`, `NOT_FOUND`, `PLAN_MIS
 3. Telefonda yeni yerel anahtarlar: `ysk.hazir` (hazır olma kontrolleri, 60 gün), `ysk.hareketNot` (harekete sabit not);
    ayarlar: `yer` (Salon/Ev/Otel), `bildirim`. Ayarlar → Yedek indir: anahtarlar hariç JSON.
 
+## Sürüm 13.14.1'de neler var (dağıtım gerekmez)
+
+- Ayarlar → Garmin: başarı mesajı yeşil kutuda (hata kutusunda görünüyordu).
+
 ## Sürüm 13.14.0'da neler var (dağıtım: idman.gs yeni sürüm + manifest kapsamları + uygulama)
 
 - **Garmin verisi otomatik:** Seans kaydedilince uygulama her tekrarın başlangıç/bitiş anını (telefon saati) da yollar; idman.gs
