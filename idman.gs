@@ -1627,7 +1627,7 @@ function garminHataMetni_(err) {
   var http = m.match(/^Garmin HTTP (\d{3})/);
   if (http && (http[1] === '401' || http[1] === '400')) return 'Garmin anahtarı kabul etmedi (HTTP ' + http[1] + '). Anahtarı yeniden kopyalayıp deneyin.';
   if (http) return 'Garmin isteği reddetti (HTTP ' + http[1] + '). Anahtar kaydedilmedi.';
-  if (/permission|izin|authoriz|yetki|UrlFetchApp|ScriptApp/i.test(m)) return 'Betiğin Garmin\'e bağlanma izni yok: Apps Script editöründe garminSimdi işlevini çalıştırıp izin verin.';
+  if (/do not have permission|izniniz yok|izin.*gerek|authorization is required/i.test(m)) return 'Betiğin Garmin\'e bağlanma izni yok: Apps Script editöründe garminSimdi işlevini çalıştırıp izin verin. (' + m.slice(0, 160) + ')';
   return 'Garmin\'e bağlanılamadı (' + m.replace(/ApiKey\s+\S+/g, 'ApiKey ***').slice(0, 120) + ').';
 }
 
