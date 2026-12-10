@@ -1287,6 +1287,15 @@ function garminGunlukKur_() {
 function garminTetik() { garminIsle_(); }
 function garminGunluk() { garminIsle_(); }
 
+/**
+ * Editörden bir kez çalıştırılır: Google'ın ayrıntılı izin ekranında verilmemiş kapsam varsa (harici istek,
+ * tetik, drive.file) izin penceresini açar. Tabloya bir şey yazmaz.
+ */
+function garminYetki() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  return 'izinler tamam';
+}
+
 /** Editörden elle: bekleyen işleri şimdi işle. */
 function garminSimdi() { return garminIsle_(); }
 
@@ -1627,7 +1636,7 @@ function garminHataMetni_(err) {
   var http = m.match(/^Garmin HTTP (\d{3})/);
   if (http && (http[1] === '401' || http[1] === '400')) return 'Garmin anahtarı kabul etmedi (HTTP ' + http[1] + '). Anahtarı yeniden kopyalayıp deneyin.';
   if (http) return 'Garmin isteği reddetti (HTTP ' + http[1] + '). Anahtar kaydedilmedi.';
-  if (/do not have permission|izniniz yok|izin.*gerek|authorization is required/i.test(m)) return 'Betiğin Garmin\'e bağlanma izni yok: Apps Script editöründe garminSimdi işlevini çalıştırıp izin verin. (' + m.slice(0, 160) + ')';
+  if (/do not have permission|izniniz yok|izin.*gerek|authorization is required/i.test(m)) return 'Betiğin Garmin\'e bağlanma izni yok: Apps Script editöründe garminYetki işlevini çalıştırıp izin verin. (' + m.slice(0, 160) + ')';
   return 'Garmin\'e bağlanılamadı (' + m.replace(/ApiKey\s+\S+/g, 'ApiKey ***').slice(0, 120) + ').';
 }
 
