@@ -372,6 +372,20 @@ Hata kodları: `AUTH`, `LOCKED`, `DUPLICATE`, `SAME_DAY`, `NOT_FOUND`, `PLAN_MIS
 3. Telefonda yeni yerel anahtarlar: `ysk.hazir` (hazır olma kontrolleri, 60 gün), `ysk.hareketNot` (harekete sabit not);
    ayarlar: `yer` (Salon/Ev/Otel), `bildirim`. Ayarlar → Yedek indir: anahtarlar hariç JSON.
 
+## Sürüm 13.14.0'da neler var (dağıtım: idman.gs yeni sürüm + manifest kapsamları + uygulama)
+
+- **Garmin verisi otomatik:** Seans kaydedilince uygulama her tekrarın başlangıç/bitiş anını (telefon saati) da yollar; idman.gs
+  bunları idman tablosundaki `garmin` sayfasına iş olarak yazar ve ~1 dk sonra Garmin Personal API'den seansla örtüşen yüzmeyi bulur.
+  ZIP Drive'da betiğin oluşturduğu "Garmin (idmanSK)" klasörüne konur (yalnız `drive.file`: betik başka Drive dosyası göremez).
+  FIT'teki uzunluklar ve nabız kayıtları tekrar zamanlarıyla eşlenir: **Kulaç** = toplam kulaç ÷ uzunluk (1 ondalık), **Nabız** = setin
+  en yüksek nabzı (1 sn'de ≥ 6 atımlık sıçrama ve ardından yüksek kalan bölüm atılır), ana setlerde Not başına `ORT_NABIZ: x`.
+  Yalnız Swim setlerine ve yalnız **boş** hücrelere yazar; Not'a "Garmin" eklenir. Süreler Garmin'den alınmaz.
+  Garmin'de henüz yoksa 2, 5, 15, 30 dk sonra yeniden dener; her gün 23:00'te (İstanbul) bekleyenler yeniden taranır; 3 gün sonra BULUNAMADI.
+- **Ayarlar → Garmin:** Personal API anahtarı bir kez girilir, Garmin'le denenir ve yalnız idman betiğinin Script Properties'inde
+  (`GARMIN_KEY`) saklanır; telefonda tutulmaz, hiçbir yanıta ya da hücreye yazılmaz. Kartta son seansın Garmin durumu görünür.
+- **Dağıtım:** `idman.manifest.json` kapsamları (`spreadsheets.currentonly`, `script.external_request`, `script.scriptapp`, `drive.file`)
+  `tools/gas-yukle.mjs` ile canlı manifeste işlenir. Yeni kapsamlar için sahibin bir kez izin vermesi gerekir (web uygulaması adresini açıp onaylamak).
+
 ## Sürüm 13.13.1'de neler var (dağıtım: idman.gs yeni sürüm + uygulama)
 
 - **Seans saati artık telefondaki saat:** tablo yanlış saat diliminde (ör. America/Los_Angeles) olsa da Tarih hücresinde telefondaki duvar saati görünür

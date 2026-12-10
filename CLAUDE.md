@@ -35,7 +35,7 @@ Ayrıntılı mimari: **SPEC.md** (gerekince oku; tamamını her seferinde okuma)
 | `ref.js`, `kisit.js`, `grup.js`, `yuk.js`, `model.js`, `gosterge.js`, `analiz.js`, `hazir.js` | Saf hesap modülleri (CSS/tempo bölgesi, sağlık kısıtı, kas grupları, yük, haftalık model, göstergeler, yüzme analizi, hazır olma) |
 | `harita.js`, `bilgi.js`, `video.js`, `hareketdb.js`, `adimlar.js`, `videolar.js` | Kas haritası, hareket bilgi kartı, video eşleme ve gömülü veri |
 | `sw.js` | Service worker (çevrimdışı). `SURUM` uygulama sürümüyle aynı olmalı |
-| `idman.gs` | idman tablosu betiği: yüzme plan/veri/seans + kara veri/plan/seans |
+| `idman.gs` | idman tablosu betiği: yüzme plan/veri/seans + kara veri/plan/seans + Garmin otomatik çekme (13.14, `garmin` sayfası; kapsamlar `idman.manifest.json`) |
 | `idmanRef.gs` | idmanRef tablosu: zone, css, alet, bilgi, RPE, MSI, faz (salt okuma + addCss) |
 | `idmanKutuphane.gs` | idmanKutuphane tablosu: karaHareket, karaEtki (salt okuma) |
 | `tests/` | Birim (.mjs), betik (test-gas*.cjs, sahte SpreadsheetApp: fakegas.cjs), e2e (Playwright: harness.cjs) |

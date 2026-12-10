@@ -363,7 +363,7 @@ function markHistory(tarih, status, tur = 'yuzme') {
 // ---------------------------------------------------------------------------
 
 /**
- * 13.13.1: başlangıç anının telefondaki duvar saati ("2026-11-10 19:47:08"). Betik Tarih hücresini bu yazıyı tablonun saat
+ * 13.14.0: başlangıç anının telefondaki duvar saati ("2026-11-10 19:47:08"). Betik Tarih hücresini bu yazıyı tablonun saat
  * diliminde ayrıştırarak yazar; tablo yanlış bir saat diliminde olsa bile hücrede telefondaki saat görünür.
  */
 export function yerelSaat(ms) {
@@ -520,6 +520,15 @@ export function addCss(payload) {
   return call('addCss', payload, 'ref');
 }
 
+/** 13.14: Garmin Personal API anahtarı idman betiğine (Script Properties) kaydedilir; telefonda tutulmaz. */
+export function garminAnahtar(anahtar) {
+  return call('garminAnahtar', { anahtar });
+}
+
+export function garminDurum() {
+  return call('garminDurum');
+}
+
 // ---------------------------------------------------------------------------
 // Salon (SalonTakip)
 // ---------------------------------------------------------------------------
@@ -580,7 +589,7 @@ export function saveSalonProgram(tarih, hareketler) {
   return call('savePlan', { tarih, hareketler }, 'salon');
 }
 
-/** Salon programı: o günün salonPlan satırlarını siler (13.13.1; saveSalon da siler). */
+/** Salon programı: o günün salonPlan satırlarını siler (13.14.0; saveSalon da siler). */
 export function salonProgramYapildi(tarih) {
   return call('planYapildi', { tarih }, 'salon');
 }

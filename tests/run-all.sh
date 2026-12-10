@@ -7,6 +7,7 @@ node tests/test-gas.cjs
 node tests/test-gas-edge.cjs
 node tests/test-gas-salon.cjs
 node tests/test-gas-analitik.cjs
+node tests/test-gas-garmin.cjs
 node tests/test-data.mjs
 node tests/test-ref.mjs
 node tests/test-duzen.mjs

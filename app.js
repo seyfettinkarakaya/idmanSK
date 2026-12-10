@@ -1,26 +1,26 @@
 // idmanSK — arayüz. Veriye yalnızca data.js üzerinden erişir.
 
-import * as data from './data.js?v=13.13.1';
-import { Wheel } from './wheel.js?v=13.13.1';
-import * as zaman from './zaman.js?v=13.13.1';
-import * as ref from './ref.js?v=13.13.1';
-import * as duzen from './duzen.js?v=13.13.1';
-import * as salon from './salon.js?v=13.13.1';
-import * as grup from './grup.js?v=13.13.1';
-import * as kisit from './kisit.js?v=13.13.1';
-import * as yuk from './yuk.js?v=13.13.1';
-import * as harita from './harita.js?v=13.13.1';
-import * as bilgi from './bilgi.js?v=13.13.1';
-import * as analiz from './analiz.js?v=13.13.1';
-import * as video from './video.js?v=13.13.1';
-import * as hazir from './hazir.js?v=13.13.1';
-import { VIDEOLAR } from './videolar.js?v=13.13.1';
-import * as model from './model.js?v=13.13.1';
-import * as gosterge from './gosterge.js?v=13.13.1';
-import * as rapor from './rapor.js?v=13.13.1';
+import * as data from './data.js?v=13.14.0';
+import { Wheel } from './wheel.js?v=13.14.0';
+import * as zaman from './zaman.js?v=13.14.0';
+import * as ref from './ref.js?v=13.14.0';
+import * as duzen from './duzen.js?v=13.14.0';
+import * as salon from './salon.js?v=13.14.0';
+import * as grup from './grup.js?v=13.14.0';
+import * as kisit from './kisit.js?v=13.14.0';
+import * as yuk from './yuk.js?v=13.14.0';
+import * as harita from './harita.js?v=13.14.0';
+import * as bilgi from './bilgi.js?v=13.14.0';
+import * as analiz from './analiz.js?v=13.14.0';
+import * as video from './video.js?v=13.14.0';
+import * as hazir from './hazir.js?v=13.14.0';
+import { VIDEOLAR } from './videolar.js?v=13.14.0';
+import * as model from './model.js?v=13.14.0';
+import * as gosterge from './gosterge.js?v=13.14.0';
+import * as rapor from './rapor.js?v=13.14.0';
 
 // Telefonun güncel kodu çalıştırıp çalıştırmadığını görmek için ekranda gösterilir.
-export const APP_VERSION = '13.13.1';
+export const APP_VERSION = '13.14.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -469,6 +469,10 @@ function showSetup(canGoBack) {
   $('setup-title').textContent = configured ? 'Ayarlar' : 'Kurulum';
   $('setup-forget').hidden = !configured;
   $('setup-prefs').hidden = !configured;
+  $('garmin-card').hidden = !configured;
+  $('garmin-msg').hidden = true;
+  $('garmin-anahtar').value = '';
+  if (configured) garminDurumGoster();
   renderPrefs();
   show('setup');
 }
@@ -531,6 +535,39 @@ async function saveSetup() {
   } finally {
     btn.disabled = false;
     btn.textContent = 'Kaydet ve bağlan';
+  }
+}
+
+/** 13.14: Garmin bağlantısının durumu (anahtar kayıtlı mı, son işler). Hata sessiz geçer. */
+const GARMIN_DURUM = { TAMAM: 'işlendi', BEKLIYOR: 'bekliyor', BULUNAMADI: 'Garmin\'de bulunamadı', HATA: 'hata', ATLANDI: 'atlandı' };
+async function garminDurumGoster() {
+  const el = $('garmin-durum');
+  try {
+    const d = await data.garminDurum();
+    if (!d || !d.kayitli) return;
+    const son = (d.son || [])[0];
+    el.textContent = 'Garmin anahtarı kayıtlı.' + (son ? ` Son seans: ${GARMIN_DURUM[son.durum] || son.durum}${son.sonuc ? ` (${son.sonuc})` : ''}.` : '');
+  } catch { /* eski betik ya da bağlantı yok */ }
+}
+
+async function saveGarmin() {
+  const msg = $('garmin-msg');
+  const anahtar = $('garmin-anahtar').value.trim();
+  const yaz = (t) => { msg.textContent = t; msg.hidden = false; };
+  if (!anahtar) return yaz('Önce Garmin anahtarını yapıştırın.');
+  const btn = $('garmin-kaydet');
+  btn.disabled = true;
+  btn.textContent = 'Deneniyor…';
+  try {
+    await data.garminAnahtar(anahtar);
+    $('garmin-anahtar').value = '';
+    yaz('Garmin anahtarı kaydedildi ve Garmin\'e bağlanıldı.');
+    garminDurumGoster();
+  } catch (err) {
+    yaz(err.code === 'UNKNOWN_ACTION' ? 'idman betiği bu sürümü tanımıyor (Garmin özelliği henüz yüklenmemiş).' : err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Garmin anahtarını kaydet ve dene';
   }
 }
 
@@ -2196,7 +2233,7 @@ function renderItem(node, s, i, cum) {
 
   // Hazır kartta başlık büyük: stil · tür Sürüm 9'daki gibi kendi satırında. Küçük başlıklı
   // kartlarda (yüzerken, dinlenirken, özet) başlığın yanında durur.
-  // 13.13.1: sıradaki set kartında (set sonu dinlenmesi) başlık ve stil·tür tek satırda.
+  // 13.14.0: sıradaki set kartında (set sonu dinlenmesi) başlık ve stil·tür tek satırda.
   const title = mode === 'ready'
     ? `<div class="w-title">${esc(`${T} × ${s.mesafe}`)}</div>${styleTur ? `<div class="w-sub">${esc(styleTur)}</div>` : ''}`
     : `<div class="w-title">${esc(`${T} × ${s.mesafe}`)}${styleTur ? `<small>${esc(styleTur)}</small>` : ''}</div>`;
@@ -3872,7 +3909,9 @@ function buildPayload() {
         const { lines, eff } = setNotes(i);
         const not = [fark, old.not, ...lines.filter((l) => l.on).map((l) => l.text)].filter(Boolean).join(' | ');
         const kn = (s.yz && s.yz.kn && s.yz.kn[k]) || {};
-        return { ...base, tamamlandi: true, gercek: eff.avgMs ? fmtLap(eff.avgMs) : '', kulac: kn.kulac || '', nabiz: kn.nabiz || '', rpe: '', msi: '', not };
+        // 13.14: tekrarların başlangıç/bitiş anı (telefon saati, ms): tablo Garmin uzunluklarını bunlarla eşler.
+        const zamanlar = st.per[i].reps.filter((r) => r.geldim != null).map((r) => [r.cik, r.geldim]);
+        return { ...base, tamamlandi: true, gercek: eff.avgMs ? fmtLap(eff.avgMs) : '', kulac: kn.kulac || '', nabiz: kn.nabiz || '', rpe: '', msi: '', not, zamanlar };
       }
       if (legacyDone(i)) {
         return { ...base, tamamlandi: true, gercek: old.gercek || '', kulac: '', nabiz: '', rpe: '', msi: '', not: [fark, old.not].filter(Boolean).join(' | ') };
@@ -4767,8 +4806,8 @@ function slPlusSet() {
 
 let hdb = null; // hareketdb.js (yalnızca kart açılınca yüklenir)
 let adb = null; // adimlar.js (Türkçe adımlar, yalnızca kart açılınca)
-const adimYukle = () => adb || (adb = import('./adimlar.js?v=13.13.1').then((m) => m.ADIMLAR).catch(() => ({})));
-const hdbYukle = () => hdb || (hdb = import('./hareketdb.js?v=13.13.1'));
+const adimYukle = () => adb || (adb = import('./adimlar.js?v=13.14.0').then((m) => m.ADIMLAR).catch(() => ({})));
+const hdbYukle = () => hdb || (hdb = import('./hareketdb.js?v=13.14.0'));
 let bilgiTimer = null;
 
 /** Hareketin videosu (H · Video önce, sonra uygulamadaki liste) ya da null. */
@@ -5931,6 +5970,7 @@ function wireSalon() {
 
 function wire() {
   $('setup-save').addEventListener('click', saveSetup);
+  $('garmin-kaydet').addEventListener('click', saveGarmin);
   $('setup-back').addEventListener('click', () => showHome());
   $('setup-forget').addEventListener('click', forgetKey);
   $('setup-prefs').addEventListener('click', onPrefsClick);

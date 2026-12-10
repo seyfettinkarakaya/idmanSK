@@ -18,9 +18,9 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="fonts/fonts.css?v=13.13.1">
-  <link rel="stylesheet" href="style.css?v=13.13.1">
-  <script type="module" src="app.js?v=13.13.1"></script>
+  <link rel="stylesheet" href="fonts/fonts.css?v=13.14.0">
+  <link rel="stylesheet" href="style.css?v=13.14.0">
+  <script type="module" src="app.js?v=13.14.0"></script>
 </head>
 <body>
 
@@ -98,6 +98,16 @@
         <div class="zones" id="pref-zones"></div>
         <p class="muted pref-tahmin" id="pref-tahmin"></p>
         <button class="btn btn-block" id="pref-css-test">CSS testi yap (400 + 200)</button>
+      </div>
+      <div class="conn-card" id="garmin-card" hidden><h3 class="conn-h">Garmin <small>kulaç ve nabız otomatik · isteğe bağlı</small></h3>
+        <p class="muted" id="garmin-durum">Seans kaydedilince idman tablosu Garmin'den yüzmeyi çeker; Kulaç ve Nabız boşsa doldurur, dosyayı Drive'a koyar. Süreler Garmin'den alınmaz.</p>
+        <label class="field">
+          <span>Garmin Personal API anahtarı</span>
+          <input id="garmin-anahtar" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Garmin Connect web → Personal API Key">
+        </label>
+        <p id="garmin-msg" class="msg" hidden></p>
+        <button id="garmin-kaydet" class="btn btn-block">Garmin anahtarını kaydet ve dene</button>
+        <p class="muted">Anahtar telefonda saklanmaz; yalnız idman tablosunun betiğinde gizli ayar olarak tutulur.</p>
       </div>
       <div class="lisans">
         <p class="lbl">TELEFON</p>

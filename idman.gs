@@ -17,7 +17,8 @@
  * ("Sıra" = "sira" = " SIRA ").
  *
  * Uç noktalar (hepsi POST, gövde JSON):
- *   getDates, getPlan, finishSession (yüzme); getSalon, saveSalon, savePlan, planYapildi (salon)
+ *   getDates, getPlan, finishSession (yüzme); getSalon, saveSalon, savePlan, planYapildi (salon);
+ *   garminAnahtar, garminDurum (13.14: Garmin otomatik çekme, bkz. dosya sonu)
  */
 
 // idman dosyası (yüzme + kara girişleri). Sayfa adları: ilk ad güncel, sonrakiler eski adlar (geçişte bozulmasın).
@@ -128,6 +129,10 @@ function handle_(req) {
         return withLock_(function () { return ok_(savePlan_(req)); });
       case 'planYapildi':
         return withLock_(function () { return ok_(planYapildi_(req)); });
+      case 'garminAnahtar':
+        return ok_(garminAnahtar_(req));
+      case 'garminDurum':
+        return ok_(garminDurum_());
       default:
         return fail_('UNKNOWN_ACTION', 'Bilinmeyen işlem.');
     }
@@ -423,10 +428,11 @@ function finishSession_(req) {
 
   var eskiWritten = null;
   var seansWritten = null;
+  var eskiRows = [];
   try {
     // 2) eski sayfasına yaz.
     if (done.length) {
-      var eskiRows = done.map(function (d) { return buildEskiRow_(plan, eski, d.row, d.sonuc, tarih, tz); });
+      eskiRows = done.map(function (d) { return buildEskiRow_(plan, eski, d.row, d.sonuc, tarih, tz); });
       eskiWritten = writeRows_(eski, eskiRows, true); // en yeni seans en üstte
     }
 
@@ -469,7 +475,19 @@ function finishSession_(req) {
     uyari = 'Seans kaydedildi ancak plan satırları silinemedi.';
   }
 
+  // 6) 13.14: Garmin işi (tekrar zamanları geldiyse ve anahtar kayıtlıysa). Hata seansı bozmaz.
+  var garmin = false;
+  try {
+    if (done.length && PropertiesService.getScriptProperties().getProperty(GARMIN_KEY_PROPERTY)) {
+      garmin = garminIsEkle_(ss, baslangic, tarih, done, eskiRows, eski);
+      if (garmin) garminTetikKur_(GARMIN_RETRY_MIN[0]);
+    }
+  } catch (err) {
+    console.error('garmin iş: ' + ((err && err.stack) || err));
+  }
+
   var data = { yazilanSet: done.length, silinenSet: silinen };
+  if (garmin) data.garmin = true;
   if (birak) data.kalanSet = planRows.length - silinen;
   if (uyari) data.uyari = uyari;
   return data;
@@ -1198,4 +1216,416 @@ function getSalon_() {
   if (sheetOf_(ss, SHEET_SALON_PLAN)) out.plan = readPlan_(ss, tz);
   if (sheetOf_(ss, SHEET_KARA_SEANS)) out.seans = readKaraSeans_(ss, tz);
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// 13.14: Garmin otomatik çekme (Garmin Personal API)
+// ---------------------------------------------------------------------------
+// Akış: finishSession tekrar zamanlarını (telefon saati, ms) "garmin" sayfasına iş olarak yazar ve
+// ~1 dk sonrası için tek seferlik tetik kurar. Tetik Garmin'de seansla örtüşen yüzmeyi bulur, ZIP'i
+// indirir, Drive'a koyar (drive.file: yalnız betiğin oluşturduğu klasör), FIT'teki uzunluk ve nabız
+// kayıtlarını tekrar zamanlarıyla eşler; Kulaç ve Nabız BOŞSA yuzmeVeri'ye yazar (Swim setleri).
+// Süreler Garmin'den alınmaz. Bulunamazsa 2, 5, 15, 30 dk sonra yeniden dener; her gün 23:00'te
+// bekleyen işler yeniden taranır. Anahtar Script Properties'te (GARMIN_KEY); yanıtlara yazılmaz.
+
+var GARMIN_KEY_PROPERTY = 'GARMIN_KEY';
+var GARMIN_FOLDER_PROPERTY = 'GARMIN_KLASOR';
+var GARMIN_SHEET = ['garmin'];
+var GARMIN_H = ['Seans', 'Durum', 'Deneme', 'Aktivite', 'Dosya', 'Sonuç', 'Güncellendi', 'Veri'];
+var GARMIN_BASE = 'https://personal.connectapi.garmin.com';
+var GARMIN_RETRY_MIN = [1, 2, 5, 15, 30];   // n. denemeden önce beklenen dakika
+var GARMIN_GUN_SINIRI = 3;                   // bu kadar gün sonra hâlâ yoksa BULUNAMADI
+var GARMIN_KLASOR_ADI = 'Garmin (idmanSK)';
+
+/** finishSession sonrası: tekrar zamanı olan setlerden iş üretir. done: [{ sonuc }] (yuzmeVeri'ye yazılan sırayla). */
+function garminIsEkle_(ss, baslangic, tarih, done, eskiRows, eski) {
+  var setler = done.map(function (d, j) {
+    var z = Array.isArray(d.sonuc.zamanlar) ? d.sonuc.zamanlar : [];
+    z = z.filter(function (p) { return Array.isArray(p) && p.length === 2 && isFinite(p[0]) && isFinite(p[1]) && p[1] > p[0]; })
+      .map(function (p) { return [Math.round(Number(p[0])), Math.round(Number(p[1]))]; });
+    var vals = eskiRows[j].values;
+    var get = function (h) { var k = normalize_(h); return k in eski.map ? vals[eski.map[k]] : ''; };
+    return { z: z, tur: String(get(COL.tur) || ''), blok: String(get(COL.blok) || ''), mesafe: toNumber_(get(COL.mesafe)), tekrar: toNumber_(get(COL.tekrar)) };
+  });
+  if (!setler.some(function (s) { return s.z.length; })) return false;
+  var sh = garminSheet_(ss);
+  var is = { tarih: tarih, setler: setler };
+  var seansCell = baslangic || Utilities.parseDate(tarih, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  sh.insertRowsBefore(2, 1);
+  sh.getRange(2, 1, 1, GARMIN_H.length).setValues([[seansCell, 'BEKLIYOR', 0, '', '', '', new Date(), JSON.stringify(is)]]);
+  return true;
+}
+
+function garminSheet_(ss) {
+  var sh = ss.getSheetByName(GARMIN_SHEET[0]);
+  if (!sh) {
+    sh = ss.insertSheet(GARMIN_SHEET[0]);
+    sh.getRange(1, 1, 1, GARMIN_H.length).setValues([GARMIN_H]);
+  }
+  return sh;
+}
+
+/** Tek seferlik tetik (öncekini siler). Tetik kurulamazsa sessizce geçer: 23:00 taraması yakalar. */
+function garminTetikKur_(dakika) {
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() === 'garminTetik') ScriptApp.deleteTrigger(t);
+    });
+    ScriptApp.newTrigger('garminTetik').timeBased().after(Math.max(1, dakika) * 60000).create();
+  } catch (err) {
+    console.error('garmin tetik: ' + ((err && err.message) || err));
+  }
+}
+
+/** Her gün 23:00 (Europe/Istanbul) taraması; yoksa kurar. */
+function garminGunlukKur_() {
+  var var_ = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'garminGunluk'; });
+  if (!var_) ScriptApp.newTrigger('garminGunluk').timeBased().everyDays(1).atHour(23).nearMinute(0).inTimezone('Europe/Istanbul').create();
+}
+
+/** Tetik işleyicileri (adları alt çizgisiz olmalı). */
+function garminTetik() { garminIsle_(); }
+function garminGunluk() { garminIsle_(); }
+
+/** Editörden elle: bekleyen işleri şimdi işle. */
+function garminSimdi() { return garminIsle_(); }
+
+function garminIsle_() {
+  var lock = LockService.getDocumentLock();
+  if (lock && !lock.tryLock(LOCK_WAIT_MS)) { garminTetikKur_(2); return 'meşgul'; }
+  try {
+    var key = PropertiesService.getScriptProperties().getProperty(GARMIN_KEY_PROPERTY);
+    if (!key) return 'anahtar yok';
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName(GARMIN_SHEET[0]);
+    if (!sh || sh.getLastRow() < 2) return 'iş yok';
+    var n = sh.getLastRow() - 1;
+    var rows = sh.getRange(2, 1, n, GARMIN_H.length).getValues();
+    var bekleyen = [];
+    rows.forEach(function (r, i) { if (r[1] === 'BEKLIYOR') bekleyen.push(i); });
+    if (!bekleyen.length) return 'iş yok';
+    var jeton = garminJeton_(key);
+    var sonrakiDk = null;
+    bekleyen.forEach(function (i) {
+      var r = rows[i];
+      var deneme = Number(r[2]) + 1;
+      var sonuc;
+      try {
+        sonuc = garminIsYap_(ss, jeton, JSON.parse(r[7]), r[3], r[4]);
+      } catch (err) {
+        sonuc = { durum: 'BEKLIYOR', mesaj: 'hata: ' + String((err && err.message) || err).slice(0, 200) };
+      }
+      var durum = sonuc.durum;
+      if (durum === 'BEKLIYOR') {
+        var is = JSON.parse(r[7]);
+        var yas = (Date.now() - garminIsBas_(is)) / 86400000;
+        if (yas > GARMIN_GUN_SINIRI) durum = 'BULUNAMADI';
+        else if (deneme < GARMIN_RETRY_MIN.length) sonrakiDk = Math.min(sonrakiDk || 1e9, GARMIN_RETRY_MIN[deneme]);
+      }
+      sh.getRange(2 + i, 2, 1, 6).setValues([[durum, deneme, sonuc.aktivite || r[3], sonuc.dosya || r[4], sonuc.mesaj || '', new Date()]]);
+    });
+    if (sonrakiDk) garminTetikKur_(sonrakiDk);
+    return 'tamam';
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+}
+
+function garminIsBas_(is) {
+  var m = Infinity;
+  is.setler.forEach(function (s) { s.z.forEach(function (p) { m = Math.min(m, p[0]); }); });
+  return m;
+}
+function garminIsBit_(is) {
+  var m = -Infinity;
+  is.setler.forEach(function (s) { s.z.forEach(function (p) { m = Math.max(m, p[1]); }); });
+  return m;
+}
+
+function garminFetch_(url, opts) {
+  var r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, followRedirects: true }, opts || {}));
+  var code = r.getResponseCode();
+  if (code < 200 || code >= 300) throw new Error('Garmin HTTP ' + code + ' (' + url.replace(GARMIN_BASE, '').split('?')[0] + ')');
+  return r;
+}
+
+function garminJeton_(key) {
+  return garminFetch_(GARMIN_BASE + '/personalapitoken-service/personal-api/personal-api-key/token',
+    { method: 'post', headers: { Authorization: 'ApiKey ' + key } }).getContentText().trim();
+}
+
+/** Bir işi yap: { durum, aktivite, dosya, mesaj }. */
+function garminIsYap_(ss, jeton, is, aktivite, dosya) {
+  var bas = garminIsBas_(is), bit = garminIsBit_(is);
+  if (!isFinite(bas)) return { durum: 'ATLANDI', mesaj: 'tekrar zamanı yok' };
+  var auth = { Authorization: 'Bearer ' + jeton };
+  if (!aktivite) {
+    var gun = Utilities.formatDate(new Date(bas - 86400000), 'UTC', 'yyyy-MM-dd');
+    var list = JSON.parse(garminFetch_(GARMIN_BASE + '/activitylist-service/activities/search/activities?start=0&limit=20&startDate=' + gun,
+      { headers: auth }).getContentText() || '[]');
+    var sec = garminAktiviteSec_(list, bas, bit);
+    if (!sec) return { durum: 'BEKLIYOR', mesaj: 'Garmin\'de henüz yok' };
+    aktivite = sec;
+  }
+  var zip = garminFetch_(GARMIN_BASE + '/download-service/files/activity/' + Number(aktivite), { headers: auth }).getBlob();
+  zip.setName(aktivite + '.zip');
+  if (!dosya) {
+    try { dosya = garminDriveYukle_(zip); } catch (err) { console.error('garmin drive: ' + ((err && err.message) || err)); }
+  }
+  var fitBlob = Utilities.unzip(zip).filter(function (b) { return /\.fit$/i.test(b.getName()); })[0];
+  if (!fitBlob) return { durum: 'HATA', aktivite: aktivite, dosya: dosya, mesaj: 'ZIP içinde FIT yok' };
+  var fit = garminFitOku_(fitBlob.getBytes());
+  var hesap = garminHesapla_(is, fit);
+  var yaz = garminVeriYaz_(ss, is, hesap);
+  return { durum: yaz.durum, aktivite: aktivite, dosya: dosya, mesaj: yaz.mesaj };
+}
+
+/** Listeden tekrar zamanlarıyla en çok örtüşen yüzme aktivitesi (yoksa null). Saf. */
+function garminAktiviteSec_(list, bas, bit) {
+  var best = null, bestOv = 0;
+  (list || []).forEach(function (a) {
+    var tip = String((a.activityType && a.activityType.typeKey) || '');
+    if (tip.indexOf('swim') < 0) return;
+    var s = garminZaman_(a.startTimeGMT);
+    if (!isFinite(s)) return;
+    var e = s + Number(a.elapsedDuration || a.duration || 0) * 1000;
+    var ov = Math.min(e, bit) - Math.max(s, bas);
+    if (ov > bestOv) { bestOv = ov; best = a.activityId; }
+  });
+  return best;
+}
+
+/** "2026-12-10 09:25:00" (GMT) → ms. */
+function garminZaman_(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN;
+}
+
+/** ZIP'i betiğin kendi Drive klasörüne yükler (drive.file kapsamı). Dosya kimliği döner. */
+function garminDriveYukle_(blob) {
+  var props = PropertiesService.getScriptProperties();
+  var auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  var klasor = props.getProperty(GARMIN_FOLDER_PROPERTY);
+  if (klasor) {
+    var chk = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + klasor + '?fields=id,trashed', { headers: auth, muteHttpExceptions: true });
+    if (chk.getResponseCode() !== 200 || JSON.parse(chk.getContentText()).trashed) klasor = null;
+  }
+  if (!klasor) {
+    var k = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+      method: 'post', contentType: 'application/json', headers: auth, muteHttpExceptions: true,
+      payload: JSON.stringify({ name: GARMIN_KLASOR_ADI, mimeType: 'application/vnd.google-apps.folder' }),
+    });
+    if (k.getResponseCode() !== 200) throw new Error('klasör HTTP ' + k.getResponseCode());
+    klasor = JSON.parse(k.getContentText()).id;
+    props.setProperty(GARMIN_FOLDER_PROPERTY, klasor);
+  }
+  var sinir = 'idmanSK' + Date.now();
+  var meta = JSON.stringify({ name: blob.getName(), parents: [klasor] });
+  var bas = Utilities.newBlob('--' + sinir + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta
+    + '\r\n--' + sinir + '\r\nContent-Type: application/zip\r\n\r\n').getBytes();
+  var son = Utilities.newBlob('\r\n--' + sinir + '--').getBytes();
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + sinir, headers: auth, muteHttpExceptions: true,
+    payload: bas.concat(blob.getBytes()).concat(son),
+  });
+  if (r.getResponseCode() !== 200) throw new Error('yükleme HTTP ' + r.getResponseCode());
+  return JSON.parse(r.getContentText()).id;
+}
+
+/**
+ * Asgari FIT okuyucu (saf): session (18), length (101), record (20) mesajlarından gereken alanlar.
+ * bytes: sayı dizisi (Apps Script'te işaretli bayt; & 0xFF ile düzeltilir). Zamanlar ms (UTC).
+ */
+function garminFitOku_(bytes) {
+  var b = function (i) { return bytes[i] & 0xFF; };
+  var FIT_EPOCH = 631065600000; // 1989-12-31T00:00:00Z
+  var hs = b(0);
+  var dataSize = b(4) + b(5) * 256 + b(6) * 65536 + b(7) * 16777216;
+  if (String.fromCharCode(b(8), b(9), b(10), b(11)) !== '.FIT') throw new Error('FIT değil');
+  var end = Math.min(bytes.length, hs + dataSize);
+  var pos = hs;
+  var defs = {};
+  var lastTs = 0;
+  var out = { session: {}, lengths: [], records: [] };
+  var oku = function (p, size, le, signed) {
+    var v = 0, i;
+    if (le) { for (i = size - 1; i >= 0; i--) v = v * 256 + b(p + i); }
+    else { for (i = 0; i < size; i++) v = v * 256 + b(p + i); }
+    if (signed && v >= Math.pow(2, size * 8 - 1)) v -= Math.pow(2, size * 8);
+    return v;
+  };
+  var gecersiz = function (bt, v, size) {
+    var t = bt & 0x1F;
+    if (t === 0x0A || t === 0x0B || t === 0x0C) return v === 0;             // z türleri
+    if (t === 0x01) return v === 0x7F;
+    if (t === 0x03) return v === 0x7FFF;
+    if (t === 0x05) return v === 0x7FFFFFFF;
+    return v === Math.pow(2, size * 8) - 1;                                    // uint/enum
+  };
+  while (pos < end) {
+    var h = b(pos++);
+    var local, def, tsOffset = null;
+    if (h & 0x80) {                         // sıkıştırılmış zaman damgalı başlık
+      local = (h >> 5) & 0x03;
+      tsOffset = h & 0x1F;
+    } else if (h & 0x40) {                  // tanım mesajı
+      local = h & 0x0F;
+      var le = b(pos + 1) === 0;
+      var glob = oku(pos + 2, 2, le);
+      var nf = b(pos + 4);
+      pos += 5;
+      var fields = [];
+      for (var f = 0; f < nf; f++) { fields.push({ num: b(pos), size: b(pos + 1), bt: b(pos + 2) }); pos += 3; }
+      var devSize = 0;
+      if (h & 0x20) {
+        var nd = b(pos++);
+        for (var d = 0; d < nd; d++) { devSize += b(pos + 1); pos += 3; }
+      }
+      defs[local] = { glob: glob, le: le, fields: fields, devSize: devSize };
+      continue;
+    } else {
+      local = h & 0x0F;
+    }
+    def = defs[local];
+    if (!def) throw new Error('FIT: tanımsız yerel mesaj');
+    var m = {};
+    for (var k = 0; k < def.fields.length; k++) {
+      var fd = def.fields[k];
+      var t = fd.bt & 0x1F;
+      var tsize = { 0: 1, 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4, 10: 1, 11: 2, 12: 4 }[t];
+      if (tsize && fd.size === tsize) {
+        var v = oku(pos, fd.size, def.le, t === 1 || t === 3 || t === 5);
+        if (!gecersiz(fd.bt, v, fd.size)) m[fd.num] = v;
+      }
+      pos += fd.size;
+    }
+    pos += def.devSize;
+    if (m[253] !== undefined) lastTs = m[253];
+    else if (tsOffset !== null) {
+      var ts = (lastTs & ~0x1F) + tsOffset;
+      if (tsOffset < (lastTs & 0x1F)) ts += 0x20;
+      lastTs = ts;
+      m[253] = ts;
+    }
+    var ms = function (x) { return x === undefined ? null : FIT_EPOCH + x * 1000; };
+    if (def.glob === 20 && m[3] !== undefined && m[253] !== undefined) {
+      out.records.push([ms(m[253]), m[3]]);
+    } else if (def.glob === 101) {
+      out.lengths.push({ bas: ms(m[2] !== undefined ? m[2] : m[253]), sure: m[4] !== undefined ? m[4] / 1000 : null,
+        kulac: m[5] !== undefined ? m[5] : null, aktif: m[12] === 1, stil: m[7] });
+    } else if (def.glob === 18) {
+      out.session = { bas: ms(m[2]), havuz: m[44] !== undefined ? m[44] / 100 : null };
+    }
+  }
+  return out;
+}
+
+/** Nabız sıçramalarını ayıklar (1 sn'de >= 6 atım artış ve ardından yüksek kalan bölüm). Saf. */
+function garminSicramaAyikla_(rec) {
+  var temiz = [], atilan = 0, taban = null, prev = null;
+  rec.forEach(function (r) {
+    if (taban !== null) {
+      if (r[1] <= taban + 3) taban = null;               // sıçrama bitti
+      else { atilan++; prev = r; return; }
+    }
+    if (prev && r[0] - prev[0] <= 1000 && r[1] - prev[1] >= 6) { taban = prev[1]; atilan++; prev = r; return; }
+    temiz.push(r);
+    prev = r;
+  });
+  return { temiz: temiz, atilan: atilan };
+}
+
+/** İş + FIT → set başına { kulac, nabiz, ort, sicrama }. Saf. */
+function garminHesapla_(is, fit) {
+  var aktif = fit.lengths.filter(function (l) { return l.aktif && l.bas !== null; });
+  return is.setler.map(function (s) {
+    if (!s.z.length) return null;
+    var icinde = function (t, pay) {
+      return s.z.some(function (p) { return t >= p[0] - pay && t <= p[1] + pay; });
+    };
+    var uz = aktif.filter(function (l) { return icinde(l.bas, 5000) && l.bas <= s.z[s.z.length - 1][1]; });
+    var top = 0, say = 0;
+    uz.forEach(function (l) { if (l.kulac) { top += l.kulac; say++; } });
+    var basSet = s.z[0][0], bitSet = s.z[s.z.length - 1][1] + 10000;
+    var setRec = fit.records.filter(function (r) { return r[0] >= basSet && r[0] <= bitSet; });
+    var ay = garminSicramaAyikla_(setRec);
+    var maks = ay.temiz.reduce(function (m, r) { return Math.max(m, r[1]); }, 0);
+    var tekrarRec = ay.temiz.filter(function (r) { return icinde(r[0], 0); });
+    var ort = tekrarRec.length ? Math.round(tekrarRec.reduce(function (a, r) { return a + r[1]; }, 0) / tekrarRec.length) : null;
+    return { kulac: say ? Math.round(top / say * 10) / 10 : null, uzunluk: uz.length, nabiz: maks || null, ort: ort, sicrama: ay.atilan };
+  });
+}
+
+/** yuzmeVeri'de işin satır bloğunu bulur, boş Kulaç/Nabız'ı doldurur. Swim dışı setlere yazmaz. */
+function garminVeriYaz_(ss, is, hesap) {
+  var tz = ss.getSpreadsheetTimeZone();
+  var eski = readSheet_(ss, SHEET_ESKI);
+  var cT = col_(eski, COL.tarih, true), cK = col_(eski, COL.kulac, true), cN = col_(eski, COL.nabiz, true);
+  var cNot = col_(eski, COL.not, false), cM = col_(eski, COL.mesafe, false), cTk = col_(eski, COL.tekrar, false);
+  var satirlar = rowsForDate_(eski, cT, is.tarih, tz);
+  var n = is.setler.length;
+  var bas = -1;
+  for (var k = 0; k + n <= satirlar.length && bas < 0; k++) {
+    var uyar = true;
+    for (var j = 0; j < n && uyar; j++) {
+      var row = eski.values[satirlar[k + j]];
+      if (satirlar[k + j] !== satirlar[k] + j) uyar = false;
+      else if (cM >= 0 && toNumber_(row[cM]) !== is.setler[j].mesafe) uyar = false;
+      else if (cTk >= 0 && toNumber_(row[cTk]) !== is.setler[j].tekrar) uyar = false;
+    }
+    if (uyar) bas = satirlar[k];
+  }
+  if (bas < 0) return { durum: 'HATA', mesaj: 'yuzmeVeri satırları eşlenemedi' };
+  var yazilan = 0, ozet = [];
+  is.setler.forEach(function (s, j) {
+    var h = hesap[j];
+    if (!h || normalize_(s.tur) !== normalize_('Swim')) return;
+    var r = bas + j;
+    var row = eski.values[r];
+    var degisti = false;
+    if (h.kulac !== null && h.uzunluk > 0 && (row[cK] === '' || row[cK] === null)) {
+      eski.sheet.getRange(r + 2, cK + 1).setValues([[h.kulac]]); degisti = true;
+    }
+    if (h.nabiz && (row[cN] === '' || row[cN] === null)) {
+      eski.sheet.getRange(r + 2, cN + 1).setValues([[h.nabiz]]); degisti = true;
+    }
+    if (degisti && cNot >= 0) {
+      var not = String(row[cNot] || '');
+      if (normalize_(s.blok) === normalize_('MS') && h.ort && not.indexOf('ORT_NABIZ') < 0) not = 'ORT_NABIZ: ' + h.ort + (not ? ' | ' + not : '');
+      if (h.sicrama) not += (not ? ' | ' : '') + 'nabız sıçraması ayıklandı (' + h.sicrama + ' sn)';
+      if (not.indexOf('Garmin') < 0) not += (not ? ' | ' : '') + 'Garmin';
+      eski.sheet.getRange(r + 2, cNot + 1).setValues([[not]]);
+    }
+    if (degisti) { yazilan++; ozet.push((j + 1) + ': ' + (h.kulac !== null ? h.kulac : '-') + '/' + (h.nabiz || '-')); }
+  });
+  return { durum: 'TAMAM', mesaj: yazilan + ' set yazıldı' + (ozet.length ? ' (' + ozet.join(', ') + ')' : '') };
+}
+
+/** Uygulamadan: Garmin anahtarını kaydet ve dene. Anahtar yanıta yazılmaz. */
+function garminAnahtar_(req) {
+  var key = typeof req.anahtar === 'string' ? req.anahtar.trim() : '';
+  var props = PropertiesService.getScriptProperties();
+  if (req.sil === true) { props.deleteProperty(GARMIN_KEY_PROPERTY); return { kayitli: false }; }
+  if (!key || key.length > 500) throw appError_('BAD_REQUEST', 'Garmin anahtarı boş ya da geçersiz.');
+  try {
+    garminJeton_(key);
+  } catch (err) {
+    throw appError_('GARMIN', 'Garmin anahtarı kabul etmedi. Anahtarı yeniden kopyalayıp deneyin.');
+  }
+  props.setProperty(GARMIN_KEY_PROPERTY, key);
+  garminGunlukKur_();
+  return { kayitli: true };
+}
+
+function garminDurum_() {
+  var kayitli = Boolean(PropertiesService.getScriptProperties().getProperty(GARMIN_KEY_PROPERTY));
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(GARMIN_SHEET[0]);
+  var son = [];
+  if (sh && sh.getLastRow() > 1) {
+    var n = Math.min(5, sh.getLastRow() - 1);
+    son = sh.getRange(2, 1, n, 6).getValues().map(function (r) {
+      return { seans: r[0] instanceof Date ? r[0].getTime() : null, durum: String(r[1]), sonuc: String(r[5] || '') };
+    });
+  }
+  return { kayitli: kayitli, son: son };
 }

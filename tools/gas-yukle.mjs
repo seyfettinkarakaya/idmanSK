@@ -133,6 +133,17 @@ async function yukle(adlar, not, dagit) {
     const d = hedefDosya(dosyalar, ad);
     if (!d) throw new Error(`${ad}: hangi dosyanın değişeceği belirsiz (${dosyalar.map((x) => x.name).join(', ')})`);
     d.source = fs.readFileSync(path.join(KOK, ad + '.gs'), 'utf8');
+    // 13.14: <ad>.manifest.json varsa oauthScopes canlı manifeste işlenir (diğer alanlar korunur).
+    const mYol = path.join(KOK, ad + '.manifest.json');
+    if (fs.existsSync(mYol)) {
+      const m = dosyalar.find((x) => x.type === 'JSON' && x.name === 'appsscript');
+      if (!m) throw new Error(`${ad}: canlı appsscript.json bulunamadı`);
+      const canli = JSON.parse(m.source);
+      const yeni = JSON.parse(fs.readFileSync(mYol, 'utf8'));
+      if (Array.isArray(yeni.oauthScopes)) canli.oauthScopes = yeni.oauthScopes;
+      m.source = JSON.stringify(canli, null, 2);
+      console.log(`${ad}: manifest kapsamları → ${canli.oauthScopes.map((x) => x.split('/').pop()).join(', ')}`);
+    }
     await api('PUT', `/projects/${id}/content`, {
       files: dosyalar.map(({ name, type, source }) => ({ name, type, source })),
     });
