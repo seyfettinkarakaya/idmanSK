@@ -1224,7 +1224,7 @@ function getSalon_() {
 // Akış: finishSession tekrar zamanlarını (telefon saati, ms) "garmin" sayfasına iş olarak yazar ve
 // ~1 dk sonrası için tek seferlik tetik kurar. Tetik Garmin'de seansla örtüşen yüzmeyi bulur, ZIP'i
 // indirir, Drive'a koyar (drive.file: yalnız betiğin oluşturduğu klasör), FIT'teki uzunluk ve nabız
-// kayıtlarını tekrar zamanlarıyla eşler; Kulaç ve Nabız BOŞSA yuzmeVeri'ye yazar (Swim setleri).
+// kayıtlarını tekrar zamanlarıyla eşler; Kulaç ve Nabız BOŞSA yuzmeVeri'ye yazar (Swim ve Pull setleri).
 // Süreler Garmin'den alınmaz. Bulunamazsa 2, 5, 15, 30 dk sonra yeniden dener; her gün 23:00'te
 // bekleyen işler yeniden taranır. Anahtar Script Properties'te (GARMIN_KEY); yanıtlara yazılmaz.
 
@@ -1378,15 +1378,19 @@ function garminIsYap_(ss, jeton, is, aktivite, dosya) {
   }
   var zip = garminFetch_(GARMIN_BASE + '/download-service/files/activity/' + Number(aktivite), { headers: auth }).getBlob();
   zip.setName(aktivite + '.zip');
+  var driveHata = '';
   if (!dosya) {
-    try { dosya = garminDriveYukle_(zip); } catch (err) { console.error('garmin drive: ' + ((err && err.message) || err)); }
+    try { dosya = garminDriveYukle_(zip); } catch (err) {
+      driveHata = 'Drive: ' + String((err && err.message) || err).slice(0, 150);
+      console.error('garmin ' + driveHata);
+    }
   }
   var fitBlob = Utilities.unzip(zip).filter(function (b) { return /\.fit$/i.test(b.getName()); })[0];
   if (!fitBlob) return { durum: 'HATA', aktivite: aktivite, dosya: dosya, mesaj: 'ZIP içinde FIT yok' };
   var fit = garminFitOku_(fitBlob.getBytes());
   var hesap = garminHesapla_(is, fit);
   var yaz = garminVeriYaz_(ss, is, hesap);
-  return { durum: yaz.durum, aktivite: aktivite, dosya: dosya, mesaj: yaz.mesaj };
+  return { durum: yaz.durum, aktivite: aktivite, dosya: dosya, mesaj: yaz.mesaj + (driveHata ? ' | ' + driveHata : '') };
 }
 
 /** Listeden tekrar zamanlarıyla en çok örtüşen yüzme aktivitesi (yoksa null). Saf. */
@@ -1410,35 +1414,26 @@ function garminZaman_(s) {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN;
 }
 
-/** ZIP'i betiğin kendi Drive klasörüne yükler (drive.file kapsamı). Dosya kimliği döner. */
+/**
+ * ZIP'i betiğin kendi Drive klasörüne yükler; dosya kimliği döner. 13.14.2: Drive gelişmiş hizmeti (v3) ile —
+ * UrlFetch ile REST çağrısı betiğin varsayılan Cloud projesinde Drive API kapalı olduğu için başarısızdı.
+ * Kapsam yalnız drive.file: betik yalnız kendi oluşturduğu klasör ve dosyaları görür.
+ */
 function garminDriveYukle_(blob) {
   var props = PropertiesService.getScriptProperties();
-  var auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   var klasor = props.getProperty(GARMIN_FOLDER_PROPERTY);
   if (klasor) {
-    var chk = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + klasor + '?fields=id,trashed', { headers: auth, muteHttpExceptions: true });
-    if (chk.getResponseCode() !== 200 || JSON.parse(chk.getContentText()).trashed) klasor = null;
+    try {
+      if (Drive.Files.get(klasor, { fields: 'id,trashed' }).trashed) klasor = null;
+    } catch (err) {
+      klasor = null; // silinmiş ya da erişilemiyor: yeniden oluştur
+    }
   }
   if (!klasor) {
-    var k = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
-      method: 'post', contentType: 'application/json', headers: auth, muteHttpExceptions: true,
-      payload: JSON.stringify({ name: GARMIN_KLASOR_ADI, mimeType: 'application/vnd.google-apps.folder' }),
-    });
-    if (k.getResponseCode() !== 200) throw new Error('klasör HTTP ' + k.getResponseCode());
-    klasor = JSON.parse(k.getContentText()).id;
+    klasor = Drive.Files.create({ name: GARMIN_KLASOR_ADI, mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' }).id;
     props.setProperty(GARMIN_FOLDER_PROPERTY, klasor);
   }
-  var sinir = 'idmanSK' + Date.now();
-  var meta = JSON.stringify({ name: blob.getName(), parents: [klasor] });
-  var bas = Utilities.newBlob('--' + sinir + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta
-    + '\r\n--' + sinir + '\r\nContent-Type: application/zip\r\n\r\n').getBytes();
-  var son = Utilities.newBlob('\r\n--' + sinir + '--').getBytes();
-  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-    method: 'post', contentType: 'multipart/related; boundary=' + sinir, headers: auth, muteHttpExceptions: true,
-    payload: bas.concat(blob.getBytes()).concat(son),
-  });
-  if (r.getResponseCode() !== 200) throw new Error('yükleme HTTP ' + r.getResponseCode());
-  return JSON.parse(r.getContentText()).id;
+  return Drive.Files.create({ name: blob.getName(), parents: [klasor], mimeType: 'application/zip' }, blob, { fields: 'id' }).id;
 }
 
 /**
@@ -1565,7 +1560,13 @@ function garminHesapla_(is, fit) {
   });
 }
 
-/** yuzmeVeri'de işin satır bloğunu bulur, boş Kulaç/Nabız'ı doldurur. Swim dışı setlere yazmaz. */
+/** Kulaç/nabız yazılan set türleri: Swim ve Pull (13.14.2). Kick ve Drill yazılmaz. */
+function garminYuzmeTuru_(tur) {
+  var t = normalize_(tur);
+  return t === normalize_('Swim') || t === normalize_('Pull');
+}
+
+/** yuzmeVeri'de işin satır bloğunu bulur, boş Kulaç/Nabız'ı doldurur. Kick/Drill setlerine yazmaz. */
 function garminVeriYaz_(ss, is, hesap) {
   var tz = ss.getSpreadsheetTimeZone();
   var eski = readSheet_(ss, SHEET_ESKI);
@@ -1588,7 +1589,7 @@ function garminVeriYaz_(ss, is, hesap) {
   var yazilan = 0, ozet = [];
   is.setler.forEach(function (s, j) {
     var h = hesap[j];
-    if (!h || normalize_(s.tur) !== normalize_('Swim')) return;
+    if (!h || !garminYuzmeTuru_(s.tur)) return;
     var r = bas + j;
     var row = eski.values[r];
     var degisti = false;

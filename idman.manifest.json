@@ -1,9 +1,18 @@
 {
-  "_aciklama": "tools/gas-yukle.mjs bu dosyadaki oauthScopes'u canlı appsscript.json'a işler (diğer ayarlar canlıdakinden korunur). 13.14: Garmin için harici istek, tetik ve yalnız betiğin oluşturduğu Drive dosyaları (drive.file).",
+  "_aciklama": "tools/gas-yukle.mjs bu dosyadaki oauthScopes ve dependencies'i canlı appsscript.json'a işler (diğer ayarlar canlıdakinden korunur). 13.14: Garmin için harici istek, tetik ve yalnız betiğin oluşturduğu Drive dosyaları (drive.file); 13.14.2: Drive gelişmiş hizmeti (v3).",
   "oauthScopes": [
     "https://www.googleapis.com/auth/spreadsheets.currentonly",
     "https://www.googleapis.com/auth/script.external_request",
     "https://www.googleapis.com/auth/script.scriptapp",
     "https://www.googleapis.com/auth/drive.file"
-  ]
+  ],
+  "dependencies": {
+    "enabledAdvancedServices": [
+      {
+        "userSymbol": "Drive",
+        "serviceId": "drive",
+        "version": "v3"
+      }
+    ]
+  }
 }

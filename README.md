@@ -372,6 +372,12 @@ Hata kodları: `AUTH`, `LOCKED`, `DUPLICATE`, `SAME_DAY`, `NOT_FOUND`, `PLAN_MIS
 3. Telefonda yeni yerel anahtarlar: `ysk.hazir` (hazır olma kontrolleri, 60 gün), `ysk.hareketNot` (harekete sabit not);
    ayarlar: `yer` (Salon/Ev/Otel), `bildirim`. Ayarlar → Yedek indir: anahtarlar hariç JSON.
 
+## Sürüm 13.14.2'de neler var (dağıtım: idman.gs + manifest)
+
+- Garmin: **Pull** setlerine de kulaç ve nabız yazılır (ana set Pull ise ORT_NABIZ da); Kick ve Drill yine yazılmaz.
+- Garmin ZIP'i Drive'a artık Drive gelişmiş hizmetiyle (v3) yüklenir; REST çağrısı betiğin varsayılan Cloud projesinde Drive API kapalı olduğu için
+  başarısızdı. Drive hatası olursa `garmin` sayfasının Sonuç sütununa yazılır.
+
 ## Sürüm 13.14.1'de neler var (dağıtım gerekmez)
 
 - Ayarlar → Garmin: başarı mesajı yeşil kutuda (hata kutusunda görünüyordu).

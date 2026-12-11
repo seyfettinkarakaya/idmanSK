@@ -75,6 +75,16 @@ function ortam({ anahtar = 'gizli-garmin', aktiviteler, fit, plan, garminHttp = 
       throw new Error('beklenmeyen istek ' + url);
     },
   };
+  e.drive = { files: {}, n: 0, hata: null };
+  e.ctx.Drive = { Files: {
+    get: (id) => { if (!e.drive.files[id]) throw new Error('File not found: ' + id); return { id, trashed: false }; },
+    create: (meta, blob) => {
+      if (e.drive.hata) throw new Error(e.drive.hata);
+      const id = (blob ? 'dosya' : 'klasor') + (++e.drive.n);
+      e.drive.files[id] = { ...meta, blob: Boolean(blob) };
+      return { id };
+    },
+  } };
   e.ctx.Utilities.unzip = (blob) => [{ getName: () => '1_ACTIVITY.fit', getBytes: () => blob._fit }];
   e.ctx.Utilities.newBlob = (s) => ({ getBytes: () => Array.from(Buffer.from(s, 'utf8')) });
   e.ctx.Utilities.formatDate = (d, tz, f) => (f === 'yyyy-MM-dd' ? d.toISOString().slice(0, 10) : d.toISOString());
@@ -175,8 +185,10 @@ test('tetik: Garmin\'den çeker, Drive\'a koyar, boş Kulaç/Nabız yazar; Kick 
   assert.strictEqual(g[1], 'TAMAM', g[5]);
   assert.strictEqual(g[2], 1);
   assert.strictEqual(g[3], 999);
-  assert.strictEqual(g[4], 'dosya1');
+  assert.strictEqual(g[4], 'dosya2');
   assert.strictEqual(e.props.GARMIN_KLASOR, 'klasor1');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(e.drive.files.dosya2.parents)), ['klasor1'], 'ZIP betiğin klasörüne');
+  assert.strictEqual(e.drive.files.klasor1.name, 'Garmin (idmanSK)');
   const eski = e.sheets.eski.data;
   const H = eski[0];
   const c = (r, h) => eski[r][H.indexOf(h)];
@@ -287,6 +299,29 @@ test('garminAnahtar hata nedenleri: 401, 403, izin yok; anahtar mesajda yok', ()
   const r4 = e4.call({ action: 'garminAnahtar', anahtar: 'yeni-anahtar' });
   assert.ok(!r4.message.includes('yeni-anahtar'), r4.message);
   assert.ok(!('GARMIN_KEY' in e4.props));
+});
+
+test('13.14.2: Pull seti de yazılır (MS ise ORT_NABIZ); Drive hatası Sonuç\'a yazılır, kulaç/nabız yine yazılır', () => {
+  const e = ortam({ aktiviteler: AKT, fit: FIT, plan: [prow('2026-12-10', 1, 'WU', 1, 100), prow('2026-12-10', 2, 'PS', 2, 50, 'Kick'), prow('2026-12-10', 3, 'MS', 2, 100, 'Pull')] });
+  e.drive.hata = 'Drive API has not been used';
+  e.call(fin(SETLER.map((x, i) => (i === 2 ? { ...x, nabiz: '' } : x))));
+  e.ctx.garminTetik();
+  const g = e.sheets.garmin.data[1];
+  assert.strictEqual(g[1], 'TAMAM');
+  assert.strictEqual(g[4], '', 'dosya yok');
+  assert.match(g[5], /\| Drive: Drive API has not been used$/);
+  const eski = e.sheets.eski.data; const H = eski[0];
+  assert.strictEqual(eski[3][H.indexOf('Kulaç')], 13);
+  assert.ok(eski[3][H.indexOf('Nabız')] > 0);
+  assert.match(eski[3][H.indexOf('Not')], /^ORT_NABIZ: \d+ \|/);
+  assert.strictEqual(eski[2][H.indexOf('Kulaç')], '', 'Kick yine yazılmaz');
+  // Yeniden işleme (Durum elle BEKLIYOR): dolu hücreler değişmez, Drive yeniden denenir
+  e.drive.hata = null;
+  e.sheets.garmin.data[1][1] = 'BEKLIYOR';
+  const notOnce = eski[3][H.indexOf('Not')];
+  e.ctx.garminSimdi();
+  assert.strictEqual(e.sheets.garmin.data[1][4], 'dosya2');
+  assert.strictEqual(eski[3][H.indexOf('Not')], notOnce, 'Not iki kez eklenmez');
 });
 
 console.log(`test-gas-garmin: ${n} test geçti`);
