@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <!-- Yalnızca kendi dosyalarımız yüklenir; ağ bağlantısı yalnızca Apps Script'e. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://raw.githubusercontent.com; frame-src https://www.youtube-nocookie.com; manifest-src 'self'; worker-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>idmanSK</title>
+  <meta name="description" content="Yüzme ve kara idmanı programı">
+  <meta name="theme-color" content="#0B0F14">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="idmanSK">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="fonts/fonts.css?v=13.15.0">
+  <link rel="stylesheet" href="style.css?v=13.15.0">
+  <script type="module" src="app.js?v=13.15.0"></script>
+</head>
+<body>
+
+  <!-- Kurulum / Ayarlar: 2 bağlantı (idman, idmanRef), ses, CSS temposu -->
+  <section id="screen-setup" class="screen" hidden>
+    <header class="topbar">
+      <button class="icon-btn" id="setup-back" aria-label="Geri" hidden><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="topbar-title" id="setup-title">Kurulum</h1>
+    </header>
+    <div class="scroll pad">
+      <h2 class="set-h">Bağlantılar</h2>
+      <p class="muted">Üç tablo, her birinin kendi Apps Script'i var; her biri yalnızca kendi dosyasını görür. Adres <b>/exec</b> ile biter. Bilgiler yalnızca bu cihazda saklanır.</p>
+
+      <div class="conn-card"><h3 class="conn-h">idman <small>yüzme + kara girişleri · gerekli</small></h3>
+      <label class="field">
+        <span>Apps Script adresi</span>
+        <input id="setup-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+      </label>
+      <label class="field">
+        <span>Gizli anahtar (token)</span>
+        <input id="setup-token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="tokenUret() çıktısı">
+      </label></div>
+      <div class="conn-card"><h3 class="conn-h">idmanRef <small>CSS, bölgeler, faz, vücut ağırlığı · gerekli</small></h3>
+      <label class="field">
+        <span>Apps Script adresi</span>
+        <input id="setup-ref-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="boş: CSS elle girilir">
+      </label>
+      <label class="field">
+        <span>Gizli anahtar (token)</span>
+        <input id="setup-ref-token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label></div>
+      <div class="conn-card"><h3 class="conn-h">idmanKutuphane <small>kara hareketleri, kas etkileri · kara için gerekli</small></h3>
+      <label class="field">
+        <span>Apps Script adresi</span>
+        <input id="setup-lib-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+      </label>
+      <label class="field">
+        <span>Gizli anahtar (token)</span>
+        <input id="setup-lib-token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label></div>
+      <div class="conn-card"><h3 class="conn-h">idmanAnalitik <small>rapor ve performans takibi · isteğe bağlı</small></h3>
+      <label class="field">
+        <span>Apps Script adresi</span>
+        <input id="setup-ana-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="boş: Performans ekranı kapalı">
+      </label>
+      <label class="field">
+        <span>Gizli anahtar (token)</span>
+        <input id="setup-ana-token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label></div>
+      <p id="setup-msg" class="msg" hidden></p>
+      <button id="setup-save" class="btn btn-primary btn-block">Kaydet ve bağlan</button>
+      <button id="setup-forget" class="btn btn-ghost btn-block set-gap" hidden>Anahtarı unut</button>
+
+      <div id="setup-prefs" hidden>
+        <h2 class="set-h">Görünüm</h2>
+        <p class="muted">Tema ve yazı boyutu yalnız bu telefonda saklanır. Açık tema güneşli dış havuzda daha rahat okunur.</p>
+        <div class="seg" id="pref-tema"><button data-v="koyu">Koyu</button><button data-v="acik">Açık</button><button data-v="sistem">Sistem</button></div>
+        <div class="seg set-gap" id="pref-yazi"><button data-v="0.9">Küçük</button><button data-v="1">Normal</button><button data-v="1.12">Büyük</button><button data-v="1.25">Çok büyük</button><button data-v="1.4">En büyük</button></div>
+
+        <h2 class="set-h">Çıkış sesi</h2>
+        <p class="muted">Dinlenmede çıkışa 3-2-1 saniye kala kısa bip, çıkışta uzun bip; DUR'da kısa onay sesi. İdman ekranındaki ses düğmesiyle de açılıp kapanır. iPhone sessiz moddaysa ses çıkmaz.</p>
+        <div class="seg" id="pref-ses">
+          <button data-v="1">Açık</button>
+          <button data-v="0">Kapalı</button>
+        </div>
+        <button id="pref-ses-test" class="btn btn-block set-gap">Sesi dene</button>
+
+        <h2 class="set-h">Tempo (CSS)</h2>
+        <p class="muted" id="pref-css-note">Kritik yüzme hızın, 100 m için dd:ss. Set kartında ve kronometrede 100 m temposu bu değere göre bölge rengiyle gösterilir. Ekipmanlı (Alet, Pull, Drill, Kick) setlerde bölge gösterilmez.</p>
+        <p class="ref-css" id="pref-css-ref" hidden></p>
+        <label class="field" id="pref-css-field">
+          <span>CSS / 100 m</span>
+          <input id="pref-css" type="text" inputmode="numeric" autocomplete="off" placeholder="1:57">
+        </label>
+        <div class="zones" id="pref-zones"></div>
+        <p class="muted pref-tahmin" id="pref-tahmin"></p>
+        <button class="btn btn-block" id="pref-css-test">CSS testi yap (400 + 200)</button>
+      </div>
+      <div class="conn-card" id="garmin-card" hidden><h3 class="conn-h">Garmin <small>kulaç ve nabız otomatik · isteğe bağlı</small></h3>
+        <p class="muted" id="garmin-durum">Seans kaydedilince idman tablosu Garmin'den yüzmeyi çeker; Kulaç ve Nabız boşsa doldurur, dosyayı Drive'a koyar. Süreler Garmin'den alınmaz.</p>
+        <label class="field">
+          <span>Garmin Personal API anahtarı</span>
+          <input id="garmin-anahtar" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Garmin Connect web → Personal API Key">
+        </label>
+        <p id="garmin-msg" class="msg" hidden></p>
+        <button id="garmin-kaydet" class="btn btn-block">Garmin anahtarını kaydet ve dene</button>
+        <p class="muted">Anahtar telefonda saklanmaz; yalnız idman tablosunun betiğinde gizli ayar olarak tutulur.</p>
+      </div>
+      <div class="lisans">
+        <p class="lbl">TELEFON</p>
+        <button class="btn btn-block" id="pref-bildirim">Dinlenme bitince bildirim</button>
+        <p class="muted">Uygulama arka plandayken dinlenme bitince bildirim gösterir (tarayıcı izin verirse; iPhone'da ana ekrana eklenmiş uygulamada iOS 16.4+).</p>
+        <button class="btn btn-block set-gap" id="pref-yedek">Yedeği indir (JSON)</button>
+        <p class="muted">Telefondaki geçmiş, planlar, notlar ve hazır olma kayıtları; bağlantı anahtarları yedeğe girmez.</p>
+      </div>
+      <div class="lisans" id="pref-lisans">
+        <p class="lbl">KAYNAKLAR VE LİSANSLAR</p>
+        <p class="muted" id="pref-video"></p>
+        <p class="muted">Kas haritası görseli: kullanıcının kendi görselinden üretildi.<br>Hareket fotoğrafları ve açıklamaları: free-exercise-db (Unlicense, kamu malı).<br>Türkçe hareket adımlarının bir kısmı: exercises-dataset (MIT; yalnızca metin).<br>Hareket videoları: YouTube'un kendi oynatıcısıyla (çerezsiz gömme); videolar sahiplerine ait, uygulamada dosya tutulmaz.<br>Yazı tipleri Archivo ve Barlow Condensed (uygulamayla birlikte): SIL Open Font License.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ana sayfa: Yüzme / Salon -->
+  <section id="screen-home" class="screen days home" hidden>
+    <header class="days-top">
+      <h1 class="days-brand">idmanSK</h1>
+      <button class="icon-btn" id="home-settings" aria-label="Ayarlar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+    </header>
+    <div class="scroll pad">
+      <p class="home-date" id="home-date"></p>
+      <div class="home-cal" id="home-cal">
+        <div class="hcal-hd"><button class="icon-btn" id="hcal-prev" aria-label="Önceki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="hcal-title"></b><button class="icon-btn" id="hcal-next" aria-label="Sonraki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+        <div class="hcal-wk" id="hcal-wk"></div>
+        <div class="hcal-day">
+          <p class="hcal-dh" id="hcal-dh"></p>
+          <button class="hcal-r y" id="home-swim"><i></i><span><b>Yüzme</b><small id="hcal-y">Plan yok</small></span><em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em></button>
+          <button class="hcal-r k" id="home-gym-cal"><i></i><span><b>Kara</b><small id="hcal-k">Plan yok</small></span><em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em></button>
+        </div>
+      </div>
+      <div class="home-week" id="home-week"></div>
+      <div class="home-card swim">
+        <div class="hc-hd"><span class="hc-ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="16.5" cy="6" r="1.8"/><path d="M5 11l4-3 3 2.5 3-3"/><path d="M3 15c1.5 0 1.5 1 3 1s1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1"/><path d="M3 19c1.5 0 1.5 1 3 1s1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1"/></svg></span><b class="hc-name">Yüzme</b></div>
+        <div class="hc-next">
+          <div class="hc-when" id="home-swim-tag"></div>
+          <div id="home-swim-metro"></div>
+          <div class="hc-meta" id="home-swim-meta"></div>
+        </div>
+        <div class="hc-btns">
+          <button class="hc-open" id="home-open" hidden><svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><span id="home-open-text">İdmanı aç</span></button>
+          
+        </div>
+      </div>
+      <div class="home-card gym" id="home-gym-card">
+        <button class="hc-hd hc-hdb" id="home-gym"><span class="hc-ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg></span><b class="hc-name">Kara</b><span class="hc-soon" id="home-gym-badge">KURULMADI</span></button>
+        <p class="hc-desc" id="home-gym-desc">Ayarlar'dan idman ve idmanRef bağlantılarını gir.</p>
+        <div class="home-gym-go" id="home-gym-go" hidden>
+          <div class="hc-next">
+            <div class="hc-when" id="home-gym-tag"></div>
+            <div id="home-gym-metro"></div>
+            <div class="hc-meta" id="home-gym-meta"></div>
+            <div class="hgg-info" id="home-gym-info"></div>
+          </div>
+          <div class="hc-btns"><button class="hc-open" id="home-gym-start"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><span id="home-gym-start-text">İdmanı aç</span></button></div>
+          <button class="hc-plan" id="home-gym-planla">＋ Planla</button>
+        </div>
+      </div>
+      <button class="home-row home-rapor" id="home-rapor">
+        <span><b>Raporlar</b><small id="home-rapor-meta">Bugün, hafta, faz, sezon, gelişim, vücut, yarış</small><small class="hr-isik" id="home-rapor-isik" hidden></small></span>
+        <em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em>
+      </button>
+      <button class="home-row" id="home-form">
+        <span><b>Form ve denge</b><small>Yük, toparlanma, stil, blok</small></span>
+        <em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em>
+      </button>
+      <button class="home-row" id="home-perf">
+        <span><b>Performans</b><small id="home-perf-meta">Hedefler, haftalık durum, kontrol noktaları, rekorlar</small></span>
+        <em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em>
+      </button>
+      <button class="home-row" id="home-hafta">
+        <span><b>Haftanın özeti</b><small id="home-hafta-meta">Bu hafta</small></span>
+        <em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em>
+      </button>
+      <button class="home-row" id="home-history">
+        <span><b>Yapılmış idmanlar</b><small id="home-history-meta"></small></span>
+        <em><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></em>
+      </button>
+      <p class="app-version" id="app-version"></p>
+    </div>
+  </section>
+
+  <!-- Form ve denge: yük eğrisi, oran, toparlanma, denge, iskelet, blok -->
+  <section id="screen-form" class="screen days form" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="fm-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Form ve denge</h1>
+    </header>
+    <div class="scroll pad" id="fm-body"></div>
+  </section>
+
+  <!-- Haftanın özeti (kişisel; paylaşım yok) -->
+  <section id="screen-hafta" class="screen days hafta" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="hz-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Haftanın özeti</h1>
+    </header>
+    <div class="hz-nav"><button class="icon-btn" id="hz-prev" aria-label="Önceki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="hz-title"></b><button class="icon-btn" id="hz-next" aria-label="Sonraki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="scroll pad" id="hz-body"></div>
+  </section>
+
+  <!-- Performans (13.13): idman Analitik tablosundan hedefler, haftalık durum, kontrol noktaları, kesintisiz, rekorlar, sezonlar, bölge, kara -->
+  <section id="screen-perf" class="screen days perf" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="pf-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Performans</h1>
+      <button class="icon-btn" id="pf-refresh" aria-label="Yenile"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg></button>
+    </header>
+    <div class="pf-tabs" id="pf-tabs" role="tablist"></div>
+    <div class="scroll pad" id="pf-body"></div>
+  </section>
+
+  <!-- Raporlar (13.15): idman Analitik rapor sayfaları; içerik çalışma anında tablodan gelir -->
+  <section id="screen-rapor" class="screen days rapor" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="rp-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title" id="rp-title">Raporlar</h1>
+      <button class="icon-btn" id="rp-refresh" aria-label="Yenile"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg></button>
+    </header>
+    <div class="rp-tabs" id="rp-tabs" role="tablist"></div>
+    <div class="scroll pad" id="rp-body"></div>
+  </section>
+
+  <!-- Bu hafta (sürüm 13): yüzme + salon tek plan, yük hedefi, sağlık bütçesi -->
+  <section id="screen-bu-hafta" class="screen days bu-hafta" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="bh-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Bu hafta</h1>
+    </header>
+    <div class="scroll pad" id="bh-body"></div>
+  </section>
+
+  <!-- Salon: başlangıç (son idmanı tekrarla / yeni plan) -->
+  <section id="screen-salon-start" class="screen days salon-start" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="ss-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Kara idmanı</h1>
+    </header>
+    <div class="scroll pad" id="ss-body"></div>
+  </section>
+
+  <!-- Salon programı: idman!salonPlan sayfası, haftalık -->
+  <section id="screen-salon-prog" class="screen days salon-prog" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="pg-back" aria-label="Geri"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Kara programı</h1>
+    </header>
+    <div class="hz-nav"><button class="icon-btn" id="pg-prev" aria-label="Önceki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="pg-title"></b><button class="icon-btn" id="pg-next" aria-label="Sonraki hafta"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="scroll pad" id="pg-body"></div>
+  </section>
+
+  <!-- Salon planlama: hedef kaslar → hareket seç → plan (plan yalnızca telefonda) -->
+  <section id="screen-salon-plan" class="screen days salon-plan" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="sp-back" aria-label="Geri"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title" id="sp-title">Kara idmanı planla</h1>
+    </header>
+    <div class="sp-steps" id="sp-steps"><i></i><i></i><i></i></div>
+    <div class="scroll pad" id="sp-body"></div>
+    <div class="bottom-bar sp-foot"><button class="btn btn-block" id="sp-save" hidden>Kaydet</button><button class="btn btn-primary btn-block" id="sp-next"></button></div>
+  </section>
+
+  <!-- Salon idmanı: hareketler tekerlekte; BAŞLA / BİTTİ -->
+  <section id="screen-salon" class="screen salon" hidden>
+    <div class="prog-amb"></div>
+    <header class="prog-head">
+      <div class="prog-row">
+        <button class="icon-btn" id="sl-back" aria-label="Geri / idmanı bitir"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="prog-stat"><span class="lbl">SÜRE</span><b class="fit"><span id="sl-clock">0:00</span><small id="sl-end" class="y"></small></b></div>
+        <div class="prog-stat end"><span class="lbl">HAREKET</span><b class="fit" id="sl-count">0</b></div>
+      </div>
+      <div class="seg-bar" id="sl-bar"></div>
+      <button class="sl-warm" id="sl-warm" hidden></button>
+    </header>
+    <div class="wheel" id="sl-wheel"></div>
+    <footer class="dock">
+      <button class="dock-side sl-left" id="sl-undo" aria-label="Son dokunuşu geri al"><span>Geri al</span></button>
+      <button class="dock-main" id="sl-main"><b id="sl-main-label">BAŞLA</b><small id="sl-main-sub"></small></button>
+      <button class="dock-side" id="sl-sound" aria-label="Ses"></button>
+    </footer>
+    <div class="detail" id="sl-detail" hidden><div class="detail-in" id="sl-detail-body"></div></div>
+    <!-- Hareket sonu: nabız · RPE · MSI · not -->
+    <div class="eset sl-giris" id="sl-giris" hidden>
+      <header class="es-head"><div><p class="es-tag" id="sg-tag"></p><h2 class="es-title" id="sg-title"></h2></div></header>
+      <div class="es-scroll" id="sg-body"></div>
+      <footer class="es-foot sg-foot"><button class="btn btn-primary" id="sg-save"><b>Kaydet</b><small id="sg-save-sub"></small></button></footer>
+    </div>
+    <!-- Hareket düzenleme -->
+    <div class="eset" id="sl-edit" hidden>
+      <header class="es-head"><button class="icon-btn" id="se-back" aria-label="Vazgeç"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><p class="es-tag" id="se-tag"></p><h2 class="es-title" id="se-title"></h2></div></header>
+      <div class="es-scroll" id="se-body"></div>
+      <footer class="es-foot"><button class="btn" id="se-cancel">Vazgeç</button><button class="btn btn-primary" id="se-save">Kaydet</button></footer>
+    </div>
+    <div class="mola" id="sl-mola" hidden>
+      <div class="mola-in">
+        <p class="mola-k">MOLA</p>
+        <b class="mola-t" id="sl-mola-time">0:00</b>
+        <p class="mola-s">İdman saati ve dinlenme sayacı durdu</p>
+      </div>
+      <button class="mola-go" id="sl-devam"><b>DEVAM ET</b><small>İdman saati yeniden işler</small></button>
+    </div>
+  </section>
+
+  <!-- Hareket bilgi kartı (her ekrandan açılır) -->
+  <div class="bilgi" id="bilgi" hidden>
+    <header class="es-head"><button class="icon-btn" id="bi-close" aria-label="Kapat"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><p class="es-tag" id="bi-tag"></p><h2 class="es-title" id="bi-title"></h2></div></header>
+    <div class="es-scroll" id="bi-body"></div>
+  </div>
+
+  <!-- Salon özeti ve kayıt -->
+  <section id="screen-salon-ozet" class="screen days salon-ozet" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="so-back" aria-label="İdmana dön"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Kara özeti</h1>
+    </header>
+    <div class="scroll pad" id="so-body"></div>
+    <div class="bottom-bar"><button class="btn btn-primary btn-block" id="so-save">Kaydet</button></div>
+  </section>
+
+  <!-- Telefonda yapılmış idmanlar -->
+  <section id="screen-history" class="screen days" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="hist-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-title">Yapılmış idmanlar</h1>
+    </header>
+    <div class="scroll pad">
+      <p class="hist-note">Bu telefonda saklanan seanslar. Buradan silmek tablodaki kayıtları etkilemez.</p>
+      <div id="hist-list"></div>
+    </div>
+    <div class="bottom-bar" id="hist-bar" hidden>
+      <button class="btn btn-block hist-clear" id="hist-clear">Sil…</button>
+    </div>
+  </section>
+
+  <!-- Gün seçimi: hafta takvimi -->
+  <section id="screen-days" class="screen days" hidden>
+    <header class="days-top">
+      <button class="icon-btn" id="days-back" aria-label="Ana sayfa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="days-brand">Yüzme</h1>
+      <button class="icon-btn" id="days-refresh" aria-label="Yenile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    </header>
+    <div class="scroll pad" id="days-scroll">
+      <div class="wk-head">
+        <span class="wk-title" id="wk-title">Bu hafta</span>
+        <button class="wk-today" id="wk-today" hidden>Bugün</button>
+        <span class="wk-sum" id="wk-sum"></span>
+      </div>
+      <div class="wk" id="wk" aria-label="Hafta; sağa sola kaydır"><div class="wk-track" id="wk-track"></div></div>
+      <div id="days-banners"></div>
+      <div id="days-hero"></div>
+      <div id="days-list"></div>
+    </div>
+    <div class="bottom-bar" id="days-today-bar" hidden>
+      <button class="days-cta" id="days-today-btn"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><span id="days-cta-text">Bugünün idmanını aç</span></button>
+    </div>
+  </section>
+
+  <!-- İdman ekranı: metro hattı + tek büyük düğme (ZAMANLAMA.md) -->
+  <section id="screen-program" class="screen" hidden>
+    <div class="prog-amb" id="prog-amb"></div>
+    <header class="prog-head">
+      <div class="prog-row">
+        <button class="icon-btn" id="prog-back" aria-label="Geri / idmanı bitir"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="prog-stat"><span class="lbl">SÜRE</span><b class="fit"><span id="prog-clock">0:00</span><small id="prog-end" class="y"></small></b></div>
+        <div class="prog-stat end"><span class="lbl">MESAFE</span><b class="fit" id="prog-dist">0</b></div>
+      </div>
+      <div class="seg-bar" id="prog-bar"></div>
+    </header>
+    <div class="wheel" id="wheel"></div>
+    <div class="yz-ara" id="yz-ara" hidden></div>
+    <footer class="dock">
+      <button class="dock-side" id="btn-undo" aria-label="Son dokunuşu geri al"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Geri al</span></button>
+      <button class="dock-main" id="btn-main"><b id="btn-main-label">YÜZ</b><small id="btn-main-sub"></small></button>
+      <button class="dock-side" id="btn-sound" aria-label="Ses"></button>
+    </footer>
+    <!-- Karta dokununca: setin tüm bilgisi (dokununca kapanır) -->
+    <div class="detail" id="detail" hidden><div class="detail-in" id="detail-body"></div></div>
+    <!-- Set düzenleme: Düzenle / Sonrasına ekle (duzen.js) -->
+    <div class="eset" id="eset" hidden>
+      <header class="es-head">
+        <button class="icon-btn" id="eset-back" aria-label="Vazgeç"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div><p class="es-tag" id="eset-tag"></p><h2 class="es-title" id="eset-title"></h2></div>
+      </header>
+      <div class="es-scroll">
+        <div id="eset-body"></div>
+        <label class="es-blk"><span class="es-l">ETİKET <small>yuzmeVeri'nin Etiket sütununa yazılır</small></span><input id="eset-etiket" type="text" maxlength="60" autocomplete="off" placeholder="ör. Aerobik Taban -1"></label>
+        <label class="es-blk"><span class="es-l">AÇIKLAMA</span><textarea id="eset-desc" rows="2" autocomplete="off"></textarea></label>
+      </div>
+      <footer class="es-foot"><button class="btn" id="eset-cancel">Vazgeç</button><button class="btn btn-primary" id="eset-save">Kaydet</button></footer>
+    </div>
+    <!-- Mola: idman saati, dinlenme sayacı ve bipler durur -->
+    <div class="mola" id="mola" hidden>
+      <div class="mola-in">
+        <p class="mola-k"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg> MOLA</p>
+        <b class="mola-t" id="mola-time">0:00</b>
+        <p class="mola-s">İdman saati durdu · <b id="mola-idman">0:00</b></p>
+        <p class="mola-s">Dinlenme sayacı ve bipler duruyor</p>
+        <p class="mola-next" id="mola-next" hidden></p>
+      </div>
+      <button class="mola-go" id="mola-devam"><b>DEVAM ET</b><small>İdman saati yeniden işler</small></button>
+    </div>
+  </section>
+
+  <!-- Seans sonu 1/3: RPE -->
+  <section id="screen-rpe" class="screen fin" hidden>
+    <header class="fin-top"><button class="icon-btn" id="rpe-back" aria-label="İdmana dön"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i></div></header>
+    <div class="scroll pad">
+      <button class="fin-undo" id="rpe-undo" hidden>↶ Yanlışlıkla mı bitti? İdmana dön</button>
+      <h1 class="fin-h">İdman nasıldı?</h1>
+      <p class="fin-sub">Zorluk (RPE) — dokun, kendisi geçer</p>
+      <div class="rpe-big" id="rpe-grid"></div>
+      <p class="fin-info" id="rpe-info"></p>
+    </div>
+  </section>
+
+  <!-- Seans sonu 2/3: MSI -->
+  <section id="screen-msi" class="screen fin" hidden>
+    <header class="fin-top"><button class="icon-btn" id="msi-back" aria-label="Geri"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i></div></header>
+    <div class="scroll pad">
+      <h1 class="fin-h">Ağrı / rahatsızlık</h1>
+      <p class="fin-sub">MSI — ağrı varsa bölgeye dokun; her dokunuş değeri artırır (0,5 → 1 → 1,5 → 2 → 3 → boş)</p>
+      <div class="msi-map"><div class="hm-seg" id="msi-seg"><button data-v="front" class="on">Ön</button><button data-v="back">Arka</button></div><div class="msi-harita" id="msi-harita"></div></div>
+      <div class="msi-gecmis" id="msi-gecmis"></div>
+      <button class="fin-none" id="msi-none">✓ Ağrı yok<small>MSI boş kalır, özete geçer</small></button>
+      <div class="msi-body" id="msi-body"></div>
+      <p class="fin-info">0,5 gözlem · 1–1,5 hafiflet · 2 durdur · 3+ tıbbi</p>
+    </div>
+    <div class="bottom-bar"><button class="fin-btn" id="msi-next" hidden>Devam</button></div>
+  </section>
+
+  <!-- Seans sonu 3/3: Özet ve kaydet -->
+  <section id="screen-ozet" class="screen fin" hidden>
+    <header class="fin-top"><button class="icon-btn" id="oz-back" aria-label="Geri"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div></header>
+    <div class="scroll pad">
+      <h1 class="fin-h">Özet ve kaydet</h1>
+      <div class="oz-sum">
+        <div><span class="lbl">SÜRE</span><b class="n" id="oz-sure"></b></div>
+        <div><span class="lbl">MESAFE</span><b class="n" id="oz-mesafe"></b></div>
+        <button id="oz-rpe-box"><span class="lbl">RPE</span><b class="n" id="oz-rpe"></b></button>
+      </div>
+      <button class="oz-msi" id="oz-msi-box"><span class="lbl">MSI</span><span id="oz-msi"></span></button>
+      <div class="seg" id="oz-havuz"><button data-v="25">25 m</button><button data-v="50">50 m</button></div>
+      <div id="oz-analiz"></div>
+      <p class="lbl oz-h">TABLODAKİ NOTA YAZILACAKLAR</p>
+      <div id="oz-notes"></div>
+      <p class="lbl oz-h">AÇIKLAMA</p>
+      <div class="oz-chips" id="oz-chips"></div>
+      <textarea id="oz-aciklama" rows="2" placeholder="Not yaz (klavyedeki mikrofonla da yazılabilir)"></textarea>
+      <button class="oz-line oz-kalan" id="oz-kalan" hidden></button>
+      <p id="oz-msg" class="msg" hidden></p>
+    </div>
+    <div class="bottom-bar"><button class="fin-btn" id="oz-save">Kaydet</button></div>
+    <!-- Şüpheli tekrarı düzeltme -->
+    <div class="sheet-wrap" id="ed-sheet" hidden>
+      <div class="sheet-dim" id="ed-dim"></div>
+      <div class="sheet" id="ed-sheet-body">
+        <div class="sheet-grab"></div>
+        <h3 id="ed-title"></h3>
+        <p class="fin-sub">Diğerlerinden çok farklı — "Geldim" geç ya da erken basılmış olabilir.</p>
+        <div class="ed-reps" id="ed-reps"></div>
+        <div class="ed-step"><button data-step="-5">−5</button><button data-step="-1">−1</button><b class="n" id="ed-val"></b><button data-step="1">+1</button><button data-step="5">+5</button></div>
+        <button class="fin-btn" data-ed="apply" id="ed-apply"></button>
+        <button class="btn btn-block" data-ed="drop">Bu tekrarı ortalamadan çıkar</button>
+        <button class="btn btn-block btn-ghost" data-ed="keep">Olduğu gibi bırak</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Onay -->
+  <section id="screen-done" class="screen" hidden>
+    <div class="done-wrap">
+      <div class="done-icon" id="done-icon"><svg viewBox="0 0 52 52" aria-hidden="true"><circle class="dn-c" cx="26" cy="26" r="24"/><path class="dn-k" d="M15 27l7 7 15-16"/></svg></div>
+      <h2 id="done-title">Kaydedildi</h2>
+      <p id="done-text" class="muted"></p>
+      <button class="btn btn-primary btn-xl btn-block" id="done-back">Gün seçimine dön</button>
+    </div>
+  </section>
+
+  <!-- Diyalog -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <noscript>idmanSK için JavaScript gerekli.</noscript>
+</body>
+</html>
