@@ -379,6 +379,9 @@ export function sezonHukum(D) {
 // Yarıştan kaç hafta önce kaç dakika kesintisiz: antrenör önerisi, tablodan gelmez.
 const BASAMAK = [[21, 50], [9, 60], [4, 75]];
 
+/** Takvimdeki sıradaki "CSS testi". Eski testin geçerlilik bitişi (Sırada satırı) test günü değildir. */
+export const cssTesti = (D) => D.takvim.filter((x) => /^CSS testi/.test(x.ne) && x.bas && x.bas >= D.ayar.bugun).sort((a, b) => (a.bas < b.bas ? -1 : 1))[0] || null;
+
 /** Boğaz rotası: su = haftalık km hedefi, nokta = yüzülen hafta; yarış üstte, sezon başı altta. */
 function rota(D, H) {
   const n = H.length;
@@ -408,14 +411,16 @@ function rota(D, H) {
   });
   H.forEach((x, i) => { if (x.tip === 'ara') o += `<rect class="arb" x="58" y="${r1(Y(i) - rh / 2 + 1)}" width="220" height="${r1(rh - 2)}"/>${H[i + 1] && H[i + 1].tip === 'ara' ? '' : `<text class="ax" x="273" y="${r1(Y(i) + 4)}" text-anchor="end">ara</text>`}`; });
   // yol işaretleri: kesintisiz yüzme basamakları ve CSS testi (yalnız gelecekte)
-  const css = D.sirada.find((x) => /CSS/.test(x.ne) && x.bas);
+  const css = cssTesti(D);
   const isaret = [];
   if (D.ayar.yaris) BASAMAK.forEach(([w, dk]) => isaret.push([gunEkle(D.ayar.yaris, -7 * w), `${dk} dk kesintisiz`, 'sm']));
   if (css) isaret.push([css.bas, 'CSS testi', 'smc']);
   isaret.forEach(([t, ad, c]) => {
     const i = H.findIndex((x) => x.p === pzt(t));
     if (i < 0 || H[i].durum === 'gecmis') return;
-    o += `<circle class="${c}" cx="${r1((a[i][0] + b[i][0]) / 2)}" cy="${Y(i)}" r="6"/><text class="smt" x="${r1(Math.min(a[i][0], a[i + 1][0]) - 9)}" y="${r1(Y(i) + 4.5)}" text-anchor="end">${ad}</text>`;
+    const cx = r1((a[i][0] + b[i][0]) / 2);
+    const sagda = c === 'smc' && Math.max(b[i][0], b[i + 1][0]) + 70 <= 278; // yan haftadaki basamağın yazısına binmesin
+    o += `<circle class="${c}" cx="${cx}" cy="${Y(i)}" r="6"/><text class="smt" x="${r1(sagda ? Math.max(b[i][0], b[i + 1][0]) + 8 : Math.min(a[i][0], a[i + 1][0]) - 9)}" y="${r1(Y(i) + 4.5)}"${sagda ? '' : ' text-anchor="end"'}>${ad}</text>`;
   });
   const g = H.map((x, i) => [x, i]).filter(([x]) => x.durum !== 'gelecek' && (x.km > 0 || x.durum === 'bu'));
   o += `<polyline class="iz2" points="${g.map(([x, i]) => `${X(Math.max(lo, x.km))},${Y(i)}`).join(' ')}"/>`;
@@ -487,8 +492,8 @@ function sezon(D, ui) {
   const kalan = H.filter((x) => x.durum === 'gelecek').reverse();
   const tur = (x) => (x.tip === 'ara' ? 'ar' : x.faz && /taper/i.test(`${x.faz.faz} ${x.faz.ad}`) ? 'tp' : x.tip === 'hafif' ? 'hf' : 'dl');
   const say_ = (t) => kalan.filter((x) => tur(x) === t).length;
-  const css = D.sirada.find((x) => /CSS/.test(x.ne) && x.bas);
-  const ara = css && D.takvim.filter((t) => t.tip === 'ara' && t.son && t.son < css.bas).pop();
+  const css = cssTesti(D);
+  const ara = css && D.takvim.filter((t) => t.tip === 'ara' && t.son && t.son < css.bas).sort((x, y) => (x.son < y.son ? -1 : 1)).pop();
   const donus = ara ? gunFark(ara.son, css.bas) : null;
   const uyari = donus != null && donus <= 21 ? `<p class="rp-not">CSS testi ${gg(css.bas)} tarihinde, aradan dönüşün ${donus}. gününde görünüyor. Dönüşün ilk haftalarında yapılan test yavaş çıkabilir.</p>` : '';
   const dolu = kalan.length ? kart('Kaç dolu haftam var?', `<div class="rp-kut">${kalan.map((x) => `<i class="${tur(x)}"></i>`).join('')}</div>${lejant([['dl', `${say_('dl')} dolu`], ['hf', `${say_('hf')} hafif`], ['ar', `${say_('ar')} ara`], ['tp', `${say_('tp')} taper`]].filter(([k]) => say_(k)))}${uyari}`, `${kalan.length} hafta kaldı`) : '';

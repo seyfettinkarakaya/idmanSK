@@ -109,4 +109,12 @@ test('Yüzme kartı: hedef sonucu, geçmiş; olmayan gün', () => {
   assert.match(R.yuzmeKarti(veri(), '2020-01-01'), /kaydı bulunamadı/);
 });
 
+test('CSS testi günü takvimden okunur, geçerlilik bitişi test günü sayılmaz; geçmiş test gösterilmez', () => {
+  const d = veri();
+  assert.equal(R.cssTesti(d).bas, gun(18));
+  assert.match(R.sayfa('sezon', d, {}), /aradan dönüşün 2\. gününde/);
+  assert.equal(R.cssTesti({ ...d, takvim: [{ bas: gun(-3), son: null, ne: 'CSS testi', tip: 'test' }] }), null);
+  assert.ok(!/CSS testi/.test(R.sayfa('sezon', { ...d, takvim: [] }, {})));
+});
+
 console.log(`raporlar.js testleri: ${n} test geçti`);

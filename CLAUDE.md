@@ -66,4 +66,4 @@ Uygulamanın style.css/fontlarıyla statik HTML → `python3 -m http.server` →
 Gerçek ekran görüntüsü: harness.cjs `runScenarios` + `launch({ viewport:{width:390,height:844} })`.
 
 ## Şu anki durum
-Son sürüm **13.15.0** (24.12.2026; yayın durumu: main'e bak). Açık işler ve bekleyenler: IS_LISTESI.md başı ("Açık işler özeti", "İzlenecek").
+Son sürüm **13.15.1** (25.12.2026; yayın durumu: main'e bak). Açık işler ve bekleyenler: IS_LISTESI.md başı ("Açık işler özeti", "İzlenecek").

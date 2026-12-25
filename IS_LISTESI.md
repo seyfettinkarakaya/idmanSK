@@ -721,6 +721,8 @@ Sürüm 8 görünümü korunuyor; v10/v11 önerileri beğenilmedi, görsel yenil
 
 ## Tamamlanan
 
+- [x] Sürüm 13.15.1 (25.12): Raporlar › Sezon CSS testi günü takvimden okunur. Dağıtım: yalnız uygulama.
+
 - [x] Sürüm 13.15.0 (24.12): Raporlar ekranı (yedi sekme ve yüzme kartı, ana sayfada hüküm ve dört ışık; idmanAnalitik.gs `getRaporlar`). Depodan kişisel belge ve gerçek veriler çıkarıldı, test-gizlilik.mjs eklendi. Dağıtım: idmanAnalitik.gs + uygulama.
 
 - [x] Sürüm 13.14.2 (12.12): 11.12 seansında görülen iki Garmin eksiği: Pull ana setine yazılmıyordu; ZIP Drive'a kaydedilmiyordu (Drive gelişmiş hizmetine geçildi, hata Sonuç'a yazılır). Dağıtım: idman.gs + manifest.

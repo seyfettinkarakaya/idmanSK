@@ -108,6 +108,8 @@ async function launch(opts = {}) {
   }
   const env = makeEnv(giris);
   const envs = { TEST: env, REF: makeEnv(refSheets, 'refkey', 'idmanRef.gs') };
+  // 13.15.1: betiğin saati de testin saati; yoksa son 120 günlük geçmiş penceresi takvim ilerledikçe test satırlarını düşürür
+  env.CDate.now = () => new Date(opts.time || '2026-09-23T07:00:00').getTime();
   if (salonSheets) envs.SALON = { sheets: env.sheets, CDate: env.CDate }; // salon artık idman betiğinde
   if (opts.analitik || opts.analitikEnv) envs.ANA = makeEnv(typeof opts.analitik === 'object' ? opts.analitik : require('./analitik-ornek.cjs').analitikSheets(), 'anakey', 'idmanAnalitik.gs', { alias: false }); // 13.13
   if (opts.kut && salonSheets) envs.KUT = makeEnv({ karaHareket: salonSheets.H, karaEtki: salonSheets.hkEtki }, 'kutkey', 'idmanKutuphane.gs', { alias: false });

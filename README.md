@@ -372,6 +372,10 @@ Hata kodları: `AUTH`, `LOCKED`, `DUPLICATE`, `SAME_DAY`, `NOT_FOUND`, `PLAN_MIS
 3. Telefonda yeni yerel anahtarlar: `ysk.hazir` (hazır olma kontrolleri, 60 gün), `ysk.hareketNot` (harekete sabit not);
    ayarlar: `yer` (Salon/Ev/Otel), `bildirim`. Ayarlar → Yedek indir: anahtarlar hariç JSON.
 
+## Sürüm 13.15.1'de neler var (dağıtım: yalnız uygulama)
+
+- Raporlar › Sezon: CSS testi günü tablodaki takvimden okunur; eski testin geçerlilik bitişi artık test günü gibi gösterilmez.
+
 ## Sürüm 13.15.0'da neler var (dağıtım: idmanAnalitik.gs yeni sürüm + uygulama)
 
 - **Raporlar** (yeni, ayrı ekran; Performans yerinde duruyor): idman Analitik tablosunun rapor sayfaları yedi sekmede. Bugün, Hafta, Faz, Sezon,
