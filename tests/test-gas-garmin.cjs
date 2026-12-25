@@ -142,6 +142,17 @@ test('sıçrama ayıklama: 1 sn içinde >= 6 atım artış ve yüksek kalan böl
   assert.strictEqual(yavas.atilan, 0, 'kademeli artış gerçek nabızdır');
 });
 
+test('sıçrama ayıklama (13.15.2): dönmeyen, uzun süren ya da yavaş inen yükseliş gerçek nabızdır, silinmez', () => {
+  const ayikla = ortam().ctx.garminSicramaAyikla_;
+  const dizi = (...parca) => parca.flatMap(([n, a, b = a]) => Array.from({ length: n }, (_, i) => Math.round(a + ((b - a) * i) / Math.max(1, n - 1)))).map((v, i) => [i * 1000, v]);
+  assert.strictEqual(ayikla(dizi([30, 110], [2000, 125, 160])).atilan, 0, 'uzun set: saat nabzı geç yakalar, bir daha inmez');
+  assert.strictEqual(ayikla(dizi([30, 110], [900, 150], [30, 110])).atilan, 0, 'uzun süren yükseklik');
+  assert.strictEqual(ayikla(dizi([30, 130], [20, 140, 150], [15, 149, 130])).atilan, 0, 'tekrar sonrası dinlenmede yavaş iniş');
+  assert.strictEqual(ayikla(dizi([30, 130], [20, 170], [30, 131])).atilan, 20, 'iki yanı keskin kısa tepe');
+  assert.strictEqual(ayikla(dizi([30, 130], [20, 170])).atilan, 0, 'set tepede biterse karar verilemez, silinmez');
+  assert.strictEqual(ayikla([]).atilan, 0);
+});
+
 test('aktivite seçimi: yalnız yüzme, en çok örtüşen; GMT zamanı', () => {
   const e = ortam();
   assert.strictEqual(e.ctx.garminAktiviteSec_(AKT, T0 + 60000, T0 + 610000), 999);

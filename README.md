@@ -372,6 +372,11 @@ Hata kodları: `AUTH`, `LOCKED`, `DUPLICATE`, `SAME_DAY`, `NOT_FOUND`, `PLAN_MIS
 3. Telefonda yeni yerel anahtarlar: `ysk.hazir` (hazır olma kontrolleri, 60 gün), `ysk.hareketNot` (harekete sabit not);
    ayarlar: `yer` (Salon/Ev/Otel), `bildirim`. Ayarlar → Yedek indir: anahtarlar hariç JSON.
 
+## Sürüm 13.15.2'de neler var (dağıtım: idman.gs)
+
+- Garmin nabzı: sıçrama ayıklama kuralı düzeltildi. Yalnız iki yanı da keskin, en çok 60 sn süren tepe atılır. Önceden saat set başında nabzı
+  birden yakalayınca setin kalanı da siliniyor, en yüksek ve ortalama nabız düşük yazılıyordu.
+
 ## Sürüm 13.15.1'de neler var (dağıtım: yalnız uygulama)
 
 - Raporlar › Sezon: CSS testi günü tablodaki takvimden okunur; eski testin geçerlilik bitişi artık test günü gibi gösterilmez.

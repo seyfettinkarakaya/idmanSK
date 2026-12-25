@@ -1524,19 +1524,33 @@ function garminFitOku_(bytes) {
   return out;
 }
 
-/** Nabız sıçramalarını ayıklar (1 sn'de >= 6 atım artış ve ardından yüksek kalan bölüm). Saf. */
+var SICRAMA_SN = 60; // bundan uzun süren yükseklik ölçüm hatası sayılmaz
+
+/**
+ * Nabız sıçramalarını ayıklar. Saf. Sıçrama iki yanı da keskin, kısa bir tepedir: 1 sn'de >= 6 atım artar, en çok
+ * SICRAMA_SN sürer ve 1 sn'de >= 6 atım düşerek eski düzeye (+3) döner. Dönmeyen ya da yavaş inen yükseliş gerçektir:
+ * saat set başında nabzı geç yakalayıp birden yükselir (13.15.2; önceden setin kalanı siliniyordu).
+ */
 function garminSicramaAyikla_(rec) {
-  var temiz = [], atilan = 0, taban = null, prev = null;
-  rec.forEach(function (r) {
-    if (taban !== null) {
-      if (r[1] <= taban + 3) taban = null;               // sıçrama bitti
-      else { atilan++; prev = r; return; }
-    }
-    if (prev && r[0] - prev[0] <= 1000 && r[1] - prev[1] >= 6) { taban = prev[1]; atilan++; prev = r; return; }
-    temiz.push(r);
-    prev = r;
-  });
+  var temiz = [], atilan = 0;
+  for (var i = 0; i < rec.length; i++) {
+    var son = i ? garminSicramaSonu_(rec, i) : -1;
+    if (son < 0) { temiz.push(rec[i]); continue; }
+    atilan += son - i;
+    i = son - 1;
+  }
   return { temiz: temiz, atilan: atilan };
+}
+
+/** i'de başlayan sıçramadan sonraki ilk normal kaydın sırası; sıçrama yoksa -1. */
+function garminSicramaSonu_(rec, i) {
+  var taban = rec[i - 1][1], keskin = false;
+  if (rec[i][0] - rec[i - 1][0] > 1000 || rec[i][1] - taban < 6) return -1;
+  for (var k = i + 1; k < rec.length && rec[k][0] - rec[i][0] <= SICRAMA_SN * 1000; k++) {
+    if (rec[k][0] - rec[k - 1][0] <= 1000 && rec[k - 1][1] - rec[k][1] >= 6) keskin = true;
+    if (rec[k][1] <= taban + 3) return keskin ? k : -1;
+  }
+  return -1;
 }
 
 /** İş + FIT → set başına { kulac, nabiz, ort, sicrama }. Saf. */
